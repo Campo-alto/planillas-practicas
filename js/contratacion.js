@@ -532,6 +532,9 @@ async function caAbrirPlanilla(doc){
   state.record = rec; state.isNewRecord = false;
   renderEmpresa();
 }
+// Empresa que entró con su usuario de planillas y también tiene contrato de aprendizaje (etapa 88): va a su panel de aprendices con la misma sesión
+function caIrPanelDesdePlanillas(tab){ state.caHib = true; caVolverPanel(tab); }
+function caIrABuscar(){ state.caMode = false; state.role = 'empresa'; state.pendingRole = 'empresa'; state.documento = null; state.record = null; goRole('empresa'); }
 function caVolverPanel(tab){ state.caMode = false; state.role = 'empresa_ca'; state.pendingRole = 'empresa_ca'; state.documento = null; state.record = null; caEmpTab = tab || 'plan'; caAbrirPanel(); }
 (function(){
   if(typeof switchStudent === 'function'){ const _sw = switchStudent; switchStudent = function(role){ if(state.caMode) return caVolverPanel('plan'); return _sw.apply(this, arguments); }; }
