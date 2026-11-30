@@ -43,6 +43,14 @@
       Array.from(pant.children).filter(x=>x.classList.contains('tabs')).forEach(bar=>bar.querySelectorAll('.tab').forEach(b=>r.push({ t: b.textContent.trim(), activo: b.classList.contains('active'), abrir: ()=>b.click(), tab: true })));
       return r;
     }
+    // Empresa con usuario de planillas que TAMBIÉN tiene contrato de aprendizaje (enlazada en «Empresas»): menú hacia su panel de aprendices
+    if(typeof state !== 'undefined' && state && state.role === 'empresa' && !state.caMode && state.caTiene === true && typeof caIrPanelDesdePlanillas === 'function'){
+      [['Mis solicitudes', 'ofertas'], ['Postulaciones', 'cand'], ['Procesos', 'proc']].forEach(x=>r.push({ t: x[0], ext: true, abrir: ()=>caIrPanelDesdePlanillas(x[1]) }));
+    }
+    // Empresa con ambos accesos que está en su panel de aprendices: vuelta a «Buscar estudiante» (planillas)
+    if(pant.id === 'screen-ca-panel' && state && state.caHib && typeof caIrABuscar === 'function'){
+      r.push({ t: 'Buscar estudiante', ext: true, abrir: ()=>caIrABuscar() });
+    }
     // Empresa de contrato de aprendizaje que abrió la planilla de un estudiante: conserva en el menú las secciones de su panel
     // (solicitudes, postulaciones, procesos, planillas) para poder volver a ellas con un clic.
     if(typeof state !== 'undefined' && state && state.caMode && typeof caVolverPanel === 'function'){
@@ -61,8 +69,17 @@
     });
     return r;
   }
+  // ¿Esta empresa de planillas también tiene panel de contrato de aprendizaje? Se pregunta una vez por sesión.
+  function detectarCa(){
+    if(!state || state.role !== 'empresa' || !state.token || state.caMode) return;
+    if(state.caTok !== state.token){ state.caTok = state.token; state.caTiene = undefined; state.caHib = false; }
+    if(state.caTiene !== undefined || typeof sb === 'undefined' || !sb) return;
+    state.caTiene = null;
+    sb.rpc('ca_emp_tiene', { p_token: state.token }).then(r=>{ state.caTiene = !r.error && r.data === true; prog(); }, ()=>{ state.caTiene = false; });
+  }
   function pintar(){
     const pant = pantallaActiva();
+    if(pant) detectarCa();
     const cl = document.body.classList;
     if(!pant){ cl.remove('pm-side', 'pm-u'); document.querySelectorAll('.pmu-oculta').forEach(x=>x.classList.remove('pmu-oculta')); ult = ''; return; }
     crearBarra(); cl.add('pm-side', 'pm-u');
