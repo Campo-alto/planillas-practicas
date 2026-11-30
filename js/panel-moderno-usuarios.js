@@ -43,6 +43,13 @@
       Array.from(pant.children).filter(x=>x.classList.contains('tabs')).forEach(bar=>bar.querySelectorAll('.tab').forEach(b=>r.push({ t: b.textContent.trim(), activo: b.classList.contains('active'), abrir: ()=>b.click(), tab: true })));
       return r;
     }
+    // Empresa de contrato de aprendizaje que abrió la planilla de un estudiante: conserva en el menú las secciones de su panel
+    // (solicitudes, postulaciones, procesos, planillas) para poder volver a ellas con un clic.
+    if(typeof state !== 'undefined' && state && state.caMode && typeof caVolverPanel === 'function'){
+      [['Mis solicitudes', 'ofertas'], ['Postulaciones', 'cand'], ['Procesos', 'proc'], ['Planillas de calificaciones', 'plan']]
+        .concat((typeof caConvVisible === 'function' && caConvVisible()) ? [['Convenio', 'conv']] : [])
+        .forEach(x=>r.push({ t: x[0], ext: true, abrir: ()=>caVolverPanel(x[1]) }));
+    }
     Array.from(pant.children).forEach((c, i)=>{
       if(!c.classList.contains('card') || c.style.display === 'none' || c.classList.contains('pmu-mio')) return;
       const sb2 = c.querySelector('.section-bar'), h = c.querySelector('h2, h3');
@@ -61,13 +68,14 @@
     crearBarra(); cl.add('pm-side', 'pm-u');
     const ss = secciones(pant);
     if(pant.id !== ult){ ult = pant.id; sel = ''; }
-    if(!ss.some(s=>s.t === sel)){ const a = ss.find(s=>s.activo); sel = (pant.id === 'screen-ca-panel' && ss.length && !ss[0].tab) ? ss[0].t : (a ? a.t : (ss.length ? ss[0].t : '')); }
+    const ssP = ss.filter(s=>!s.ext);                        // secciones propias de esta pantalla (las «ext» solo navegan a otro panel)
+    if(!ssP.some(s=>s.t === sel)){ const a = ssP.find(s=>s.activo); sel = (pant.id === 'screen-ca-panel' && ssP.length && !ssP[0].tab) ? ssP[0].t : (a ? a.t : (ssP.length ? ssP[0].t : '')); }
     if(pant.id === 'screen-ca-panel'){                       // con «Mi ruta» se ve la ruta; con una pestaña, su contenido
       const rr = document.getElementById('gdRutaEmp'), bd = document.getElementById('caEmpBody'), enRuta = sel === '🧭 Mi ruta';
       if(rr) rr.classList.toggle('pmu-oculta', !enRuta); if(bd) bd.classList.toggle('pmu-oculta', enRuta);
     }
     // mostrar solo la sección elegida (estudiante: lo hace su propia pestaña)
-    if(pant.id !== 'screen-estudiante' && pant.id !== 'screen-ca-panel') ss.forEach(s=>s.el.classList.toggle('pmu-oculta', s.t !== sel));
+    if(pant.id !== 'screen-estudiante' && pant.id !== 'screen-ca-panel') ssP.forEach(s=>s.el.classList.toggle('pmu-oculta', s.t !== sel));
     const nom = nombreUsuario(); const un = document.getElementById('pmUn'), av = document.getElementById('pmAv'), ro = document.getElementById('pmRol');
     if(un) un.textContent = nom; if(av) av.textContent = (String(nom).trim()[0] || 'U').toUpperCase(); if(ro) ro.textContent = rolTxt() + ' · En línea';
     const nav = document.getElementById('pmNav');
