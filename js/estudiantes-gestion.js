@@ -66,10 +66,11 @@ async function egEliminar(docs){
 const EG_CAMPOS = [['apellidos','Apellidos *'], ['nombres','Nombres *'], ['correo','Correo'], ['telefono','Teléfono'], ['programa','Programa'],
                    ['sede','Sede'], ['semestre','Semestre'], ['periodo_academico','Periodo académico'], ['jornada_solicitada','Jornada']];
 async function egEditar(doc){
-  const { data, error } = await sb.from('students').select('documento,nombre,apellidos,nombres,correo,telefono,programa,sede,semestre,periodo_academico,jornada_solicitada,modalidad').eq('documento', doc).maybeSingle();
+  const { data, error } = await sb.from('students').select('documento,nombre,apellidos,nombres,correo,telefono,programa,sede,semestre,periodo_academico,jornada_solicitada,modalidad,rotacion').eq('documento', doc).maybeSingle();
   if(error || !data){ toast(error ? error.message : 'No se encontró al estudiante', true); return; }
   let mods = [], progs = [];
-  try{ const r = await sb.from('modalidades').select('nombre').order('nombre'); mods = (r.data || []).map(x=>x.nombre); }catch(_){}
+  egRotMap = {}; egRot0 = Number(data.rotacion) || 1;
+  try{ const r = await sb.from('modalidades').select('nombre,rotaciones').order('nombre'); mods = (r.data || []).map(x=>x.nombre); (r.data || []).forEach(x=>{ egRotMap[x.nombre] = Number(x.rotaciones) || 1; }); }catch(_){}
   try{ const r = await sb.from('programas').select('nombre').order('nombre'); progs = (r.data || []).map(x=>x.nombre); }catch(_){}
   if(data.modalidad && !mods.includes(data.modalidad)) mods.unshift(data.modalidad);
   const prev = document.getElementById('egModal'); if(prev) prev.remove();
@@ -81,11 +82,23 @@ async function egEditar(doc){
     <h3 style="margin:0 0 4px;">Modificar estudiante</h3>
     <p class="helptext" style="margin:0 0 10px;">Documento <b>${esc(doc)}</b> (el documento no se puede cambiar). La planilla y las notas no se tocan.</p>
     <div class="field-row">${EG_CAMPOS.map(campo).join('')}
-      <div class="field"><label>Modalidad</label><select id="eg-modalidad"><option value="">Sin modalidad</option>${mods.map(x=>`<option value="${esc(x)}"${x === data.modalidad ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
+      <div class="field"><label>Modalidad</label><select id="eg-modalidad" onchange="egRotOpc()"><option value="">Sin modalidad</option>${mods.map(x=>`<option value="${esc(x)}"${x === data.modalidad ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <div class="field"><label>N.º de rotación</label><select id="eg-rotacion"></select><div class="aud-ref" id="eg-rot-nota"></div></div></div>
     <div id="egMsg" style="margin-top:8px;font-size:13px;"></div>
     <div class="actions-row" style="justify-content:flex-end;margin-top:12px;"><button class="ghost" onclick="document.getElementById('egModal').remove()">Cancelar</button>
       <button class="primary" id="egGuardar" onclick="egGuardar('${esc(doc)}')">Guardar cambios</button></div></div>`;
   document.body.appendChild(m);
+  egRotOpc();
+}
+// Rotación: las opciones dependen de las rotaciones de la modalidad elegida (el servidor lo vuelve a validar)
+let egRotMap = {}, egRot0 = 1;
+function egRotOpc(){
+  const s = document.getElementById('eg-rotacion'), mod = document.getElementById('eg-modalidad'), nota = document.getElementById('eg-rot-nota'); if(!s || !mod) return;
+  const max = mod.value ? (egRotMap[mod.value] || 1) : 1;
+  const sel = Math.min(Math.max(Number(s.value) || egRot0, 1), max);
+  s.innerHTML = Array.from({ length: max }, (_, i)=>`<option value="${i + 1}"${i + 1 === sel ? ' selected' : ''}>${max > 1 ? 'Rotación ' + (i + 1) + ' de ' + max : '1 (sin rotaciones)'}</option>`).join('');
+  s.disabled = max <= 1;
+  if(nota) nota.textContent = max > 1 ? 'Solo cambia el número: no mueve notas ni cupos.' : (mod.value ? 'Esta modalidad no tiene rotaciones.' : 'Elige una modalidad.');
 }
 async function egGuardar(doc){
   const v = id => document.getElementById('eg-' + id).value.trim();
@@ -96,6 +109,12 @@ async function egGuardar(doc){
   const { error } = await sb.rpc('admin_estudiante_editar', { p_documento: doc, p_datos: datos });
   btn.disabled = false;
   if(error){ msg.innerHTML = '<span style="color:var(--danger)">' + esc(error.message) + '</span>'; return; }
+  // Rotación (solo si cambió y la modalidad tiene rotaciones)
+  const rs = document.getElementById('eg-rotacion'), rot = rs ? parseInt(rs.value, 10) : NaN;
+  if(rs && !rs.disabled && rot && rot !== egRot0){
+    const r2 = await sb.rpc('admin_rotacion_guardar', { p_documento: doc, p_n: rot });
+    if(r2.error){ msg.innerHTML = '<span style="color:var(--danger)">Los datos se guardaron, pero la rotación no: ' + esc(r2.error.message) + (/does not exist|Could not find/i.test(r2.error.message) ? ' (¿ejecutaste rotacion-estudiante-etapa90.sql?)' : '') + '</span>'; renderAdminList(); return; }
+  }
   document.getElementById('egModal').remove(); toast('Datos actualizados'); renderAdminList();
 }
 
