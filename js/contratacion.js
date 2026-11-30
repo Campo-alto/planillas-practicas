@@ -665,7 +665,7 @@ function caAdmEmp(){
   b.innerHTML = caExpBar() + masivo + form + (L.length ? `<div class="cupos-wrap"><table class="cupos-table ca-tabla" style="min-width:700px"><thead><tr><th>Empresa</th><th>Contacto</th><th>Origen</th><th>Estado</th><th>Plataforma SENA y observación</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
     <td class="cp-prog"><b>${esc(x.razon_social)}</b><br><small>NIT ${esc(x.nit)} · ${esc(x.ciudad||'')}</small><br><small>${x.ficha?'🔗 Enlazada con Empresas: '+esc(x.ficha):'Sin enlazar a Empresas (se enlaza al aprobarla)'}</small><br><small>${x.ofertas} solicitud(es) · ${x.contratados} contratado(s)</small><br><small>🤝 Convenio: ${x.convenio ? '<b>' + esc(x.convenio) + '</b>' : 'sin convenio'} · <a href="#" onclick="caAdmEmpConvenio('${x.id}', ${JSON.stringify(x.convenio || '').replace(/"/g, '&quot;')});return false;">cambiar</a></small></td><td>${esc(x.contacto||'—')}<br><small>${esc(x.email)} ${esc(x.telefono||'')}</small></td><td>${x.origen==='autoregistro'?'Se registró sola':'Creada por la institución'}</td><td>${caChip(x.estado)}</td>
     <td><label class="lista-chk"><input type="checkbox" id="em-s-${x.id}" ${x.sena?'checked':''}> En plataforma SENA</label><input class="cp-in" style="margin-top:6px" placeholder="Observación" id="em-o-${x.id}" maxlength="500" value="${escapeAttr(x.observacion||'')}"></td>
-    <td><div class="ca-acc-col"><button class="primary cp-del" onclick="caAdmEmpEstado('${x.id}','aprobada')">Aprobar</button><button class="danger cp-del" onclick="caAdmEmpEstado('${x.id}','rechazada')">Rechazar</button><button class="ghost cp-del" onclick="caAdmEmpEditar('${x.id}')">✏ Editar datos</button><button class="ghost cp-del" style="color:var(--danger)" onclick="caAdmEmpEliminar('${x.id}', ${x.contratados})">🗑 Eliminar</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="helptext">No hay empresas registradas.</p>');
+    <td><div class="ca-acc-col"><button class="ghost cp-del" onclick="caAdmVerComoEmp('${x.id}')">👁 Ver como empresa</button><button class="primary cp-del" onclick="caAdmEmpEstado('${x.id}','aprobada')">Aprobar</button><button class="danger cp-del" onclick="caAdmEmpEstado('${x.id}','rechazada')">Rechazar</button><button class="ghost cp-del" onclick="caAdmEmpEditar('${x.id}')">✏ Editar datos</button><button class="ghost cp-del" style="color:var(--danger)" onclick="caAdmEmpEliminar('${x.id}', ${x.contratados})">🗑 Eliminar</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="helptext">No hay empresas registradas.</p>');
 }
 async function caAdmEmpConvenio(id, actual){
   const n = prompt('Nombre del convenio de esta empresa (déjalo vacío si no tiene convenio):', actual || ''); if(n === null) return;
@@ -869,6 +869,51 @@ async function caAdmVerComoEst(doc){
   const m = document.createElement('div'); m.className = 'cor-modal'; m.id = 'caVistaModal';
   m.innerHTML = `<div class="cor-caja" style="max-width:860px;max-height:90vh;overflow:auto;">${h}<div class="actions-row"><button class="primary" onclick="document.getElementById('caVistaModal').remove()">Cerrar vista</button></div></div>`;
   document.body.appendChild(m);
+}
+
+/* ---------- «Ver como empresa»: lo que ve la empresa en su panel, solo lectura (requiere ca-vista-empresa-etapa87.sql) ---------- */
+let caVE = null, caVETab = 'ofertas';
+async function caAdmVerComoEmp(id){
+  let d; try{ d = await caRpc('admin_ca_vista_empresa', { p_id: id }); }catch(e){ toast(e.message + (/does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste ca-vista-empresa-etapa87.sql?)' : ''), true); return; }
+  caVE = d; caVETab = 'ofertas';
+  let m = document.getElementById('caVistaEmpModal'); if(m) m.remove();
+  m = document.createElement('div'); m.className = 'cor-modal'; m.id = 'caVistaEmpModal';
+  m.innerHTML = '<div class="cor-caja" style="max-width:900px;max-height:90vh;overflow:auto;" id="caVEcaja"></div>';
+  m.addEventListener('click', ev=>{ if(ev.target === m) m.remove(); });
+  document.body.appendChild(m); caVEPintar();
+}
+function caVEIr(t){ caVETab = t; caVEPintar(); }
+function caVEPintar(){
+  const d = caVE, caja = document.getElementById('caVEcaja'); if(!d || !caja) return;
+  const e = d.empresa, tabs = [['ofertas','Mis solicitudes'], ['cand','Postulaciones'], ['proc','Procesos'], ['plan','Planillas de calificaciones']];
+  if((d.convenios||[]).length || e.convenio_nombre) tabs.push(['conv','Cartas de convenio']);
+  let b = '';
+  if(caVETab === 'ofertas'){
+    const of = d.ofertas || [];
+    b = '<div class="section-bar teal">Solicitudes de aprendices</div>' + (of.length ? `<div class="cupos-wrap"><table class="cupos-table" style="min-width:700px"><thead><tr><th>Cargo</th><th>Programa</th><th>Funciones</th><th>Días y horario</th><th class="cp-c">Cupos</th><th class="cp-c">Contratados</th><th>Estado</th></tr></thead><tbody>${of.map(o=>`<tr><td><b>${esc(o.cargo)}</b></td><td>${esc(o.programa)}</td><td>${esc(o.funciones||'')}</td><td>${esc(o.jornada||'')}</td><td class="cp-c">${o.cupos}</td><td class="cp-c">${o.contratados}</td><td>${caChip(o.estado)}${o.observacion?'<br><small>'+esc(o.observacion)+'</small>':''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="helptext">La empresa aún no ha enviado solicitudes.</p>');
+  }else if(caVETab === 'cand'){
+    const C = d.candidatos || [];
+    b = '<div class="section-bar teal">Candidatos disponibles</div>' + (e.estado !== 'aprobada' || !C.length ? '<p class="helptext">La empresa no ve candidatos todavía: necesita estar aprobada y tener al menos una solicitud aprobada por la institución.</p>' :
+      C.map(o=>`<div class="subhead" style="margin-top:12px;">${esc(o.cargo)} — ${esc(o.programa)} · ${(o.lista||[]).length} candidato(s) disponible(s)</div>` + ((o.lista||[]).length ? (o.lista).map(c=>caCandCard(c, '')).join('') : '<p class="helptext">Esta solicitud no tiene candidatos disponibles ahora (deben estar aptos, con hoja de vida completa, del mismo programa y sin otro proceso).</p>')).join(''));
+  }else if(caVETab === 'proc'){
+    const P = d.procesos || [], cer = ['rechazada_estudiante','descartada_empresa'];
+    const act = P.filter(p=>!cer.includes(p.estado)), cerr = P.filter(p=>cer.includes(p.estado));
+    const ficha = p => caCandCard(p, '', { solicitud: p.oferta, origen: p.origen==='estudiante'?'Se postuló':'La empresa lo llamó', fecha: caFmt(p.desde), chip: caChip(p.estado) });
+    b = '<div class="section-bar teal">Procesos</div>' + (act.length ? `<p class="helptext" style="margin:4px 0">${act.length} proceso(s) activo(s)</p><div class="ca-fichas">${act.map(ficha).join('')}</div>` : '<p class="helptext">No hay procesos activos.</p>') +
+      (cerr.length ? `<div class="subhead" style="margin-top:16px;">Cerrados</div><div class="ca-fichas ca-cerrada">${cerr.map(ficha).join('')}</div>` : '');
+  }else if(caVETab === 'plan'){
+    const L = d.planillas || [];
+    b = '<div class="section-bar teal">Planillas de calificaciones de sus aprendices</div>' + (L.length ? `<div class="cupos-wrap"><table class="cupos-table" style="min-width:600px"><thead><tr><th>N.º de documento</th><th>Nombre</th><th>Programa</th><th>Cargo</th><th>Contratado desde</th><th class="cp-c">Meses calificados</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.documento)}</td><td><b>${esc(x.nombre)}</b></td><td>${esc(x.programa||'—')}</td><td>${esc(x.cargo||'—')}</td><td>${caFmt(x.desde)}</td><td class="cp-c">${x.meses_calificados}</td></tr>`).join('')}</tbody></table></div>` : '<p class="helptext">Aún no tiene aprendices contratados.</p>');
+  }else{
+    const V = d.convenios || [];
+    b = '<div class="section-bar teal">Cartas de fechas de sus estudiantes de convenio</div>' + (e.convenio_nombre ? `<p class="helptext">Convenio: <b>${esc(e.convenio_nombre)}</b></p>` : '') +
+      (V.length ? V.map(c=>`<div class="subhead" style="margin-top:12px;">${esc(c.nombre)}${c.ciudad?' · '+esc(c.ciudad):''}</div>` + ((c.estudiantes||[]).length ? `<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Documento</th><th>Estudiante</th><th>Programa</th><th>Estado</th></tr></thead><tbody>${c.estudiantes.map(x=>`<tr><td>${esc(x.documento)}</td><td>${esc(x.nombre)}</td><td>${esc(x.programa||'')}</td><td>${esc(x.estado||'')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="helptext">Sin cartas disponibles.</p>')).join('') : '<p class="helptext">Sin convenio asignado.</p>');
+  }
+  caja.innerHTML = `<div class="note-box" style="background:#EEF3FB;border-color:#C9D8F0;color:#24478F;">👁 <b>Vista de solo lectura.</b> Así ve la empresa <b>${esc(e.razon_social)}</b> (NIT ${esc(e.nit)}) su panel. No se puede hacer ninguna acción desde aquí.</div>
+    <div class="status-strip" style="margin-top:10px;"><div class="who">Empresa <b>${esc(e.razon_social)}</b> · NIT ${esc(e.nit)} · ${caChip(e.estado)}</div></div>
+    <div class="tabs">${tabs.map(([k,n])=>`<button class="tab ${caVETab===k?'active':''}" onclick="caVEIr('${k}')">${n}</button>`).join('')}</div>
+    <div class="card">${b}</div>
+    <div class="actions-row"><button class="primary" onclick="document.getElementById('caVistaEmpModal').remove()">Cerrar vista</button></div>`;
 }
 
 // el cuadro de observación crece al escribir para que se alcance a leer todo el texto
