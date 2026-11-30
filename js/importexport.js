@@ -38,9 +38,12 @@ function iePrograma(texto, lista){
 // Jornada: se reconoce por palabra clave (gana la que aparece primero en el texto)
 function ieJornada(texto){
   const n = ieNorm(texto); if(!n) return null;
+  // jornadas creadas por el administrador (o las de siempre): coincidencia exacta con el nombre
+  const ex = (typeof JORNADAS !== 'undefined' ? JORNADAS : []).find(j=>ieNorm(j) === n); if(ex) return ex;
   const reglas = [['Sábado',/sabad/],['Domingo',/domingo/],['Entre semana',/entre semana|un dia|todo el dia/],['Noche',/noche|nocturn/],['Tarde',/tarde/],['Mañana',/manana/]];
   let mejor = null, pos = 1e9;
   reglas.forEach(([v,re])=>{ const m = re.exec(n); if(m && m.index < pos){ pos = m.index; mejor = v; } });
+  if(mejor && typeof JORNADAS !== 'undefined' && JORNADAS.indexOf(mejor) < 0) return null;   // esa jornada ya no existe en la lista
   return mejor;
 }
 function ieModalidad(texto){
