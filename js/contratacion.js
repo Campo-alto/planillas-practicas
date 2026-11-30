@@ -357,7 +357,7 @@ async function caPintarPanel(){
   caScreen('screen-ca-panel', `<div class="status-strip"><div class="who">Empresa <b>${esc(e.razon_social)}</b> · NIT ${esc(e.nit)} · ${caChip(e.estado)}</div>
       <div class="actions"><button class="danger" onclick="caSalir()">Cerrar sesión</button></div></div>${aviso}
     <div class="tabs"><button class="tab ${caEmpTab==='ofertas'?'active':''}" onclick="caEmpIr('ofertas')">Mis solicitudes</button>
-      <button class="tab ${caEmpTab==='cand'?'active':''}" onclick="caEmpIr('cand')">Candidatos</button>
+      <button class="tab ${caEmpTab==='cand'?'active':''}" onclick="caEmpIr('cand')">Postulaciones</button>
       <button class="tab ${caEmpTab==='proc'?'active':''}" onclick="caEmpIr('proc')">Procesos</button>
       <button class="tab ${caEmpTab==='plan'?'active':''}" onclick="caEmpIr('plan')">Planillas de calificaciones</button>${caConvVisible() ? `<button class="tab ${caEmpTab==='conv'?'active':''}" onclick="caEmpIr('conv')">Cartas de convenio</button>` : ''}</div>
     <div class="card" id="caEmpBody"></div>`);
