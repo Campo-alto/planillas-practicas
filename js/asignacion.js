@@ -496,6 +496,7 @@ function gestionarAcceso(empresaId){
   document.getElementById('acPassword').focus();
 }
 async function renderAccesosEmpresa(){
+  accesoPonerCasilla();
   const sel = document.getElementById('acEmpresa');
   if(!sel.value) sel.innerHTML = opcionesEmpresasSelect('');
   const el = document.getElementById('accesosList');
@@ -525,6 +526,27 @@ function editarAcceso(id){
   document.getElementById('accesoMsg').innerHTML = '<span style="color:var(--muted)">Editando '+esc(u.email)+'. Deja la contraseña en blanco para conservar la actual.</span>';
   window.scrollTo(0,0);
 }
+/* Casilla «Enviar usuario y contraseña por correo» junto al botón Guardar acceso (se agrega sola; marcada por defecto) */
+function accesoPonerCasilla(){
+  if(document.getElementById('acEnviarCorreo')) return;
+  const pw = document.getElementById('acPassword'), fila = pw && pw.closest('.field-row') && pw.closest('.field-row').nextElementSibling;
+  if(!fila) return;
+  const l = document.createElement('label'); l.style.cssText = 'font-size:13px;display:flex;align-items:center;gap:6px;margin-left:10px;';
+  l.innerHTML = '<input type="checkbox" id="acEnviarCorreo" checked> Enviar usuario y contraseña por correo a la empresa';
+  fila.appendChild(l);
+}
+async function accesoEnviarCorreo(email, nombre, password){
+  try{
+    const url = typeof corUrl === 'function' ? corUrl() : location.origin + '/';
+    const texto = 'Hola' + (nombre ? ' ' + nombre : '') + ',\n\nYa tienes acceso a la plataforma de prácticas del Politécnico Campoalto para calificar a los estudiantes de tu empresa.\n\n' +
+      'Ingresa en: ' + url + '\nElige «Empresa».\nUsuario: ' + email + '\nContraseña: ' + password + '\n\nTe recomendamos cambiarla después de ingresar (botón «Cambiar contraseña»). Si la olvidas, usa «¿Olvidaste tu contraseña?».\n' +
+      'No compartas esta información. Si no esperabas este mensaje, ignóralo.\n\nPolitécnico Campoalto';
+    const r = await correoEnviarItems('clave', [{ to: email, asunto: 'Acceso a la plataforma de prácticas - Politécnico Campoalto', texto }]);
+    if(r && r.errores && r.errores.length) return { ok:false, error: String(r.errores[0].error || r.errores[0]) };
+    return { ok:true };
+  }catch(e){ return { ok:false, error: e.message || 'error de envío' }; }
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', accesoPonerCasilla); else accesoPonerCasilla();
 async function guardarAccesoEmpresa(){
   if(!requireSupabase()) return;
   const msg = document.getElementById('accesoMsg');
@@ -535,7 +557,16 @@ async function guardarAccesoEmpresa(){
     const { data, error } = await sb.rpc('admin_save_role_account', { p_email: email, p_role: 'empresa', p_password: password || null, p_nombre: nombre });
     if(error) throw error;
     document.getElementById('acPassword').value = '';
-    msg.innerHTML = '<span style="color:var(--teal-dark)">'+((data&&data.updated)?'Acceso actualizado.':'Acceso creado.')+'</span>';
+    const ok = '<span style="color:var(--teal-dark)">'+((data&&data.updated)?'Acceso actualizado.':'Acceso creado.')+'</span>';
+    msg.innerHTML = ok;
+    // Envío opcional del usuario y la contraseña por correo (solo si se escribió una contraseña y la casilla está marcada)
+    const chk = document.getElementById('acEnviarCorreo');
+    if(chk && chk.checked && password){
+      msg.innerHTML = ok + ' <span style="color:var(--muted)">Enviando correo…</span>';
+      const r = await accesoEnviarCorreo(email, nombre, password);
+      msg.innerHTML = ok + ' ' + (r.ok ? '<span style="color:var(--teal-dark)">✉ Correo enviado a ' + esc(email) + '.</span>'
+        : '<span style="color:var(--danger)">No se pudo enviar el correo (' + esc(r.error) + '). Compártele tú el usuario y la contraseña.</span>');
+    }
     renderAccesosEmpresa();
   }catch(e){ console.error(e); msg.innerHTML = '<span style="color:var(--danger)">Error: '+esc(errMsg(e))+'</span>'; }
 }
