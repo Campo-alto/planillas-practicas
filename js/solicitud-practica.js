@@ -86,6 +86,8 @@ function spRender(){
     const docs = {}; (e.documentos || []).forEach(d=>{ docs[d.requisito_id] = d; });
     const reqs = mod.requisitos || [];
     const editable = sol.estado === 'borrador' || sol.estado === 'devuelta';
+    const enRev = sol.estado === 'enviada' || sol.estado === 'revision_fin';
+    if(enRev && (e.documentos || []).some(d=>d.estado === 'rechazado')) h += '<div class="note-box" style="background:#FBEAE7;border-color:#F0C4BD;color:#8F2A20;"><b>Tienes documentos devueltos.</b> Reemplázalos abajo con el PDF corregido (botón «Reemplazar»); el equipo lo revisará de nuevo.</div>';
     if(reqs.length){
       const oblig = reqs.filter(r=>r.obligatorio), listos = oblig.filter(r=>docs[r.id]).length;
       h += `<div class="subhead" style="margin-top:16px;">Documentos (PDF) · ${listos} de ${oblig.length} obligatorios cargados</div><div class="sp-docs">`;
@@ -98,7 +100,7 @@ function spRender(){
             ${r.descripcion ? `<div class="aud-ref">${esc(r.descripcion)}</div>` : ''}</div></div>
           <div class="sp-doc-a">
             ${d ? `<div class="aud-ref">${esc(d.nombre_archivo)} · ${spFmtTam(d.tamano)} ${spChip(d.estado)}</div>${d.estado === 'rechazado' && d.observacion ? `<div class="aud-ref" style="color:var(--danger);">Motivo: ${esc(d.observacion)}</div>` : ''}` : ''}
-            ${editable && !bloqueado ? `<label class="ghost sp-subir">${d ? 'Reemplazar' : 'Subir PDF'}<input type="file" accept="application/pdf,.pdf" style="display:none;" onchange="spSubir('${esc(r.id)}', ${Number(r.max_mb)}, this)"></label>
+            ${(editable || (enRev && d && d.estado === 'rechazado')) && !bloqueado ? `<label class="ghost sp-subir">${d ? 'Reemplazar' : 'Subir PDF'}<input type="file" accept="application/pdf,.pdf" style="display:none;" onchange="spSubir('${esc(r.id)}', ${Number(r.max_mb)}, this)"></label>
               ${d ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="spQuitar('${esc(r.id)}')">Quitar</button>` : ''}` : ''}
           </div></div>`;
       }).join('') + '</div>';
