@@ -59,10 +59,10 @@ async function recEnviar(reenviar){
     recUsuario = u;
     document.getElementById('recPaso1').style.display = 'none';
     document.getElementById('recPaso2').style.display = '';
-    document.getElementById('recAyuda').textContent = 'Si el usuario existe y tiene un correo registrado, te enviamos un código. Revisa tu bandeja de entrada y también «spam» o «correo no deseado». El código vale 15 minutos.';
+    document.getElementById('recAyuda').textContent = 'Si el usuario existe y tiene un correo registrado, te enviamos un código. Revisa tu bandeja de entrada y también «spam» o «correo no deseado». El código vale 15 minutos. Si en 5 minutos no llega, es posible que no tengas un correo registrado o que esté mal escrito: pide a coordinación que lo revise o que te genere una contraseña nueva.';
     recMsg('', true);
     setTimeout(()=>{ const i = document.getElementById('recCodigo'); if(i) i.focus(); }, 50);
-  }catch(e){ console.error(e); recMsg('No se pudo enviar el código. Inténtalo de nuevo en unos minutos.', false); }
+  }catch(e){ console.error(e); recMsg('No se pudo enviar el código en este momento. Inténtalo de nuevo en unos minutos; si sigue igual, escribe a coordinación para que te generen una contraseña nueva.', false); }
   finally{ if(b) b.disabled = false; }
 }
 
