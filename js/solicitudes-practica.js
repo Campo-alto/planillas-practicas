@@ -38,6 +38,7 @@ async function abrirSolicitudesPractica(){
     <div class="card">
       <div class="aud-filtros">
         <div class="field"><label>Estado</label><select id="spaEstado" onchange="spaConsultar()"><option value="enviada">En revisión</option><option value="devuelta">Devueltas</option><option value="revision_fin">Verificación financiera y académica</option><option value="borrador">En borrador</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option><option value="">Todas</option></select></div>
+        <div class="field"><label>Modalidad</label><select id="spaModal" onchange="spaConsultar()"><option value="">Todas las modalidades</option></select></div>
         <div class="field aud-ancho"><label>Buscar (documento, nombre o modalidad)</label><input type="search" id="spaTexto" maxlength="80" onkeydown="if(event.key==='Enter')spaConsultar()"></div>
       </div>
       <div class="actions-row" style="justify-content:flex-start;"><button class="ghost" onclick="spaConsultar()">Consultar</button></div>
@@ -47,15 +48,21 @@ async function abrirSolicitudesPractica(){
   showScreen('screen-admin-solprac');
   const _pref = spaPref || ((typeof puede === 'function' && !puede('est_registrados') && puede('est_verif_fin')) ? 'revision_fin' : null); spaPref = null;
   if(_pref){ const q = document.getElementById('spaEstado'); if(q) q.value = _pref; }
+  spaCargarModalidades();
   spaConsultar();
+}
+async function spaCargarModalidades(){
+  const sel = document.getElementById('spaModal'); if(!sel) return;
+  try{ const r = await sb.from('modalidades').select('nombre').order('nombre'); (r.data || []).forEach(x=>{ const o = document.createElement('option'); o.value = x.nombre; o.textContent = x.nombre; sel.appendChild(o); }); }catch(_){}
 }
 async function spaConsultar(){
   const t = document.getElementById('spaTabla'); if(!t) return;
   spaEstado = document.getElementById('spaEstado').value; const q = document.getElementById('spaTexto').value.trim();
-  const { data, error } = await sb.rpc('admin_sol_pr_lista', { p_estado: spaEstado || null, p_texto: q || null, p_limite: 200, p_offset: 0 });
+  const mod = (document.getElementById('spaModal') || {}).value || '';
+  const { data, error } = await sb.rpc('admin_sol_pr_lista', { p_estado: spaEstado || null, p_texto: (q || mod) || null, p_limite: 200, p_offset: 0 });
   if(error){ t.innerHTML = '<p style="color:var(--danger)">' + esc(error.message) + ' (¿ejecutaste solicitud-practica-etapa24.sql?)</p>'; return; }
-  spaFilas = data.filas || []; const r = data.resumen || {};
-  document.getElementById('spaResumen').textContent = (r.enviada||0) + ' en revisión · ' + (r.revision_fin||0) + ' en verificación financiera/académica · ' + (r.devuelta||0) + ' devueltas · ' + (r.aprobada||0) + ' aprobadas · ' + (r.rechazada||0) + ' rechazadas · ' + (r.borrador||0) + ' en borrador';
+  spaFilas = (data.filas || []).filter(f=>!mod || f.modalidad === mod); const r = data.resumen || {};
+  document.getElementById('spaResumen').textContent = (r.enviada||0) + ' en revisión · ' + (r.revision_fin||0) + ' en verificación financiera/académica · ' + (r.devuelta||0) + ' devueltas · ' + (r.aprobada||0) + ' aprobadas · ' + (r.rechazada||0) + ' rechazadas · ' + (r.borrador||0) + ' en borrador' + (mod ? ' · mostrando ' + spaFilas.length + ' de «' + mod + '»' : '');
   if(!spaFilas.length){ t.innerHTML = '<p style="color:var(--muted);font-size:13.5px;">No hay solicitudes con estos filtros.</p>'; return; }
   t.innerHTML = '<div class="cupos-wrap"><table class="cupos-table aud-tabla"><thead><tr><th>Enviada</th><th>Estudiante</th><th>Modalidad</th><th>Documentos</th><th>Estado</th><th></th></tr></thead><tbody>' +
     spaFilas.map(s=>`<tr><td class="aud-nw">${spaF(s.enviada_en || s.creado)}</td>
