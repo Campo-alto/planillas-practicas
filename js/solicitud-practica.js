@@ -100,7 +100,7 @@ function spRender(){
             ${r.descripcion ? `<div class="aud-ref">${esc(r.descripcion)}</div>` : ''}</div></div>
           <div class="sp-doc-a">
             ${d ? `<div class="aud-ref">${esc(d.nombre_archivo)} · ${spFmtTam(d.tamano)} ${spChip(d.estado)}</div>${d.estado === 'rechazado' && d.observacion ? `<div class="aud-ref" style="color:var(--danger);">Motivo: ${esc(d.observacion)}</div>` : ''}` : ''}
-            ${(editable || (enRev && d && d.estado === 'rechazado')) && !bloqueado ? `<label class="ghost sp-subir">${d ? 'Reemplazar' : 'Subir PDF'}<input type="file" accept="application/pdf,.pdf" style="display:none;" onchange="spSubir('${esc(r.id)}', ${Number(r.max_mb)}, this)"></label>
+            ${(editable || (enRev && (!d || d.estado === 'rechazado'))) && !bloqueado ? `<label class="ghost sp-subir">${d ? 'Reemplazar' : 'Subir PDF'}<input type="file" accept="application/pdf,.pdf" style="display:none;" onchange="spSubir('${esc(r.id)}', ${Number(r.max_mb)}, this)"></label>
               ${d ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="spQuitar('${esc(r.id)}')">Quitar</button>` : ''}` : ''}
           </div></div>`;
       }).join('') + '</div>';
