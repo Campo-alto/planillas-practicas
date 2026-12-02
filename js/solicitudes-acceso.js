@@ -52,7 +52,7 @@ async function saConsultar(){
         <td><b>${esc(s.apellidos + ' ' + s.nombres)}</b><br><span class="aud-ref">Doc. ${esc(s.documento)}</span>${det ? '<div class="aud-ref">' + esc(det) + '</div>' : ''}${ext ? '<div class="sa-datos">' + ext + '</div>' : ''}${aviso}</td>
         <td>${esc(s.correo)}${s.telefono ? '<br><span class="aud-ref">' + esc(s.telefono) + '</span>' : ''}</td>
         <td>${est}${s.estado !== 'pendiente' ? '<div class="aud-ref">' + esc(s.resuelto_por || '') + ' · ' + f(s.resuelto_en) + (s.motivo ? '<br>Motivo: ' + esc(s.motivo) : '') + '</div>' : ''}</td>
-        <td class="aud-nw">${s.estado === 'pendiente' ? `<button class="primary" style="padding:5px 10px;font-size:12px;" onclick="saAprobar(${i},this)">Aprobar</button> <button class="danger" style="padding:5px 10px;font-size:12px;" onclick="saRechazar(${i},this)">Rechazar</button>` : s.estado === 'rechazada' ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (deshacer rechazo)</button>` : ''}</td></tr>`;
+        <td class="aud-nw">${s.estado === 'pendiente' ? `<button class="primary" style="padding:5px 10px;font-size:12px;" onclick="saAprobar(${i},this)">Aprobar</button> <button class="danger" style="padding:5px 10px;font-size:12px;" onclick="saRechazar(${i},this)">Rechazar</button>` : s.estado === 'rechazada' ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (deshacer rechazo)</button>` : s.estado === 'aprobada' && !s.ya_existe ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (el estudiante fue eliminado)</button>` : ''}</td></tr>`;
     }).join('') + '</tbody></table></div>';
 }
 function saTextoAprobado(nombre, usuario, clave){
@@ -95,7 +95,7 @@ function saMostrarResultado(d, fallo){
 }
 async function saReabrir(i, btn){
   const s = saFilas[i]; if(!s) return;
-  if(!confirm('¿Reabrir la solicitud de ' + s.apellidos + ' ' + s.nombres + '?\n\nVolverá a «Pendientes» para que la apruebes o la rechaces de nuevo. No se envía ningún correo.')) return;
+  if(!confirm('¿Reabrir la solicitud de ' + s.apellidos + ' ' + s.nombres + '?\n\nVolverá a «Pendientes» para que la apruebes o la rechaces de nuevo' + (s.estado === 'aprobada' ? '. Al aprobarla se volverá a crear el estudiante y se le enviará su usuario y contraseña.' : '. No se envía ningún correo.'))) return;
   btn.disabled = true;
   const { error } = await sb.rpc('admin_solicitud_reabrir', { p_id: s.id });
   if(error){ btn.disabled = false; toast('No se pudo reabrir: ' + error.message, true); return; }
