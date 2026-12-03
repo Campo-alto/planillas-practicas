@@ -104,16 +104,24 @@ function svFechaModal(doc, tomar){
     <p class="helptext" style="margin:0 0 8px;"><b>${esc(nombre)}</b> (Doc. ${esc(doc)})${tomar ? '<br>Al guardar, el estudiante queda <b>a tu cargo</b> y bloqueado para los demás supervisores.' : ''}<br>Escribe la fecha que <b>concretaste con el estudiante</b>. Él recibirá un correo con la fecha.</p>
     <div class="field-row">
       ${rap ? `<input type="hidden" id="svVisita" value="1"><div class="field" style="grid-column:1/-1;flex:1 1 100%;width:100%;"><div class="note-box" style="margin:0;">En <b>RAP</b> hay <b>una sola reunión</b>: en ella se llenan las dos visitas. Esta fecha queda para ambas.</div></div>` : `<div class="field"><label>Visita *</label><select id="svVisita" onchange="svVisitaCambio('${esc(doc)}')"><option value="1"${sug === 1 ? ' selected' : ''}>Visita 1</option><option value="2"${sug === 2 ? ' selected' : ''}>Visita 2</option></select></div>`}
-      <div class="field"><label>Fecha *</label><input type="date" id="svFechaV" min="${hoy}"></div>
-      <div class="field"><label>Hora (opcional)</label><input type="time" id="svHoraV"></div>
+      <div class="field"><label>📅 Fecha * (toca el calendario)</label><input type="date" id="svFechaV" min="${hoy}" oninput="svVistaPrevia()"></div>
+      <div class="field"><label>🕐 Hora</label><input type="time" id="svHoraV" oninput="svVistaPrevia()"></div>
     </div>
+    <div id="svPrevia" class="note-box" style="margin:6px 0 0;">Elige la fecha y la hora para ver cómo quedará la cita.</div>
+    <p class="helptext" style="margin:6px 0 0;">Al guardar, el estudiante recibe la cita por <b>correo</b> y en la <b>campanita</b> de la plataforma, y el administrador recibe el aviso con tu nombre, el del estudiante, la fecha y la hora.</p>
     <div id="svMsg" style="margin-top:6px;font-size:13px;"></div>
     <div class="actions-row" style="justify-content:flex-end;margin-top:10px;"><button class="ghost" onclick="document.getElementById('svModal').remove()">Cancelar</button><button class="primary" id="svGuardarF" onclick="svGuardarFecha('${esc(doc)}', ${tomar ? 'true' : 'false'})">${tomar ? 'Tomar y programar' : 'Guardar y avisar al estudiante'}</button></div></div>`;
   document.body.appendChild(m); svVisitaCambio(doc);
 }
+function svVistaPrevia(){
+  const f = document.getElementById('svFechaV'), h = document.getElementById('svHoraV'), d = document.getElementById('svPrevia'); if(!f || !d) return;
+  if(!f.value){ d.textContent = 'Elige la fecha y la hora para ver cómo quedará la cita.'; return; }
+  const t = new Date(f.value + 'T12:00:00').toLocaleDateString('es-CO', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  d.innerHTML = '📌 La cita quedará para el <b>' + esc(t) + '</b>' + (h && h.value ? ' a las <b>' + esc(h.value) + '</b>' : ' (sin hora)') + '.';
+}
 function svVisitaCambio(doc){
   const n = Number(document.getElementById('svVisita').value), x = (svFechas[doc] || {})[n];
-  document.getElementById('svFechaV').value = x ? String(x.fecha).slice(0,10) : ''; document.getElementById('svHoraV').value = x ? (x.hora || '') : '';
+  document.getElementById('svFechaV').value = x ? String(x.fecha).slice(0,10) : ''; document.getElementById('svHoraV').value = x ? (x.hora || '') : ''; svVistaPrevia();
 }
 async function svGuardarFecha(doc, tomar){
   const msg = document.getElementById('svMsg'), fecha = document.getElementById('svFechaV').value, hora = document.getElementById('svHoraV').value, visita = Number(document.getElementById('svVisita').value);
