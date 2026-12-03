@@ -58,6 +58,12 @@
         .concat((typeof caConvVisible === 'function' && caConvVisible()) ? [['Convenio', 'conv']] : [])
         .forEach(x=>r.push({ t: x[0], ext: true, abrir: ()=>caVolverPanel(x[1]) }));
     }
+    // Supervisor con un estudiante abierto: menú para volver a su lista («Mis visitas asignadas», donde se programa la fecha) o a la búsqueda
+    if(pant.id === 'screen-supervisor' && typeof state !== 'undefined' && state && state.role === 'supervisor' && typeof goRole === 'function'){
+      const ir = id => ()=>{ goRole('supervisor'); setTimeout(()=>{ const e = id && document.getElementById(id); if(e && e.scrollIntoView) e.scrollIntoView({ behavior:'smooth', block:'start' }); }, 500); };
+      r.push({ t: '📅 Mis visitas asignadas', ext: true, abrir: ir('svVisitasCard') });
+      r.push({ t: '🔎 Buscar estudiante', ext: true, abrir: ir(null) });
+    }
     Array.from(pant.children).forEach((c, i)=>{
       if(!c.classList.contains('card') || c.style.display === 'none' || c.classList.contains('pmu-mio')) return;
       const sb2 = c.querySelector('.section-bar'), h = c.querySelector('h2, h3');
