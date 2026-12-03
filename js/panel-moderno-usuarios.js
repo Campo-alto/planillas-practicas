@@ -28,7 +28,7 @@
       '<div class="pm-logo-sub">Formación para el Trabajo y el Desarrollo Humano</div>' +
       '<div class="pm-user"><div class="pm-av" id="pmAv">U</div><div><div class="pm-un" id="pmUn">Usuario</div><div class="pm-ue"><span class="pm-on"></span><span id="pmRol">En línea</span></div></div></div>' +
       '<div class="pm-nav" id="pmNav"></div><div class="pm-fill"></div>' +
-      '<button type="button" class="pm-it" onclick="pmuManual()"><span class="pmu-emo">📘</span><span class="t">Manual</span></button><button type="button" class="pm-it" onclick="pmuAyuda()"><span class="pmu-emo">❔</span><span class="t">Ayuda</span></button><div class="pm-pie">Planillas de prácticas · PPS-GAA-F-006</div>';
+      '<button type="button" class="pm-it" onclick="pmuManual()"><span class="pmu-emo">📘</span><span class="t">Manual</span></button><button type="button" class="pm-it" onclick="pmuAyuda()"><span class="pmu-emo">❔</span><span class="t">Ayuda</span></button><button type="button" class="pm-it" id="pmSalir" onclick="pmuSalir()"><span class="pmu-emo">🚪</span><span class="t">Cerrar sesión</span></button><div class="pm-pie">Planillas de prácticas · PPS-GAA-F-006</div>';
     document.body.appendChild(n);
   }
   function secciones(pant){
@@ -146,6 +146,17 @@
     });
   }
 
+  /* ---------- Cerrar sesión (siempre visible en el menú lateral) ---------- */
+  window.pmuSalir = function(){
+    try{
+      const a = document.querySelector('.screen.active'), id = a ? a.id : '';
+      if(id === 'screen-estudiante' && typeof estudianteLogout === 'function') return estudianteLogout();
+      if(id === 'screen-administrador' && typeof adminLogout === 'function') return adminLogout();
+      if(typeof roleLogout === 'function') return roleLogout();
+      if(typeof adminLogout === 'function') return adminLogout();
+    }catch(_){}
+    location.reload();
+  };
   /* ---------- Manual (abre la modalidad que corresponde) ---------- */
   window.pmuManual = function(){
     let m = 'pnr'; try{
