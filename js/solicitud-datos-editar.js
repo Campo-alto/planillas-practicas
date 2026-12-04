@@ -6,10 +6,12 @@
   const E = t => String(t == null ? '' : t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const LUGAR = [['lugar_nombre','Nombre de la empresa o lugar'],['lugar_direccion','Dirección'],['lugar_ciudad','Ciudad'],['lugar_contacto','Persona de contacto'],['lugar_telefono','Teléfono del contacto'],['lugar_correo','Correo del contacto']];
   const EXP = [['exp_entidad','Empresa o entidad'],['exp_cargo','Cargo'],['exp_tiempo','Tiempo de experiencia'],['exp_contacto','Jefe o contacto'],['exp_telefono','Teléfono del contacto'],['exp_correo','Correo del contacto']];
+  /* Mismo criterio que usa la base de datos (_mod_tipo): RLP = lugar de práctica / validación; RAP = aprendizajes previos / homologación / experiencia. */
   function campos(s){
-    const d = s.datos || {};
-    if(/lugar/i.test(s.modalidad || '') || Object.keys(d).some(k=>/^lugar_/.test(k))) return LUGAR;
-    if(/aprendiz|experiencia/i.test(s.modalidad || '') || Object.keys(d).some(k=>/^exp_/.test(k))) return EXP;
+    const d = s.datos || {}, m = s.modalidad || '';
+    if(/contrato.*aprendizaje/i.test(m)) return null;
+    if(/\(rlp\)|\brlp\b|lugar de pr|validaci/i.test(m) || Object.keys(d).some(k=>/^lugar_/.test(k))) return LUGAR;
+    if(/\(rap\)|\brap\b|aprendizajes previos|homologaci|experiencia/i.test(m) || Object.keys(d).some(k=>/^exp_/.test(k))) return EXP;
     return null;
   }
   const _p = spaPintarDetalle;
@@ -18,10 +20,12 @@
     try{
       const s = spaDet && spaDet.solicitud, el = document.getElementById('screen-admin-solprac-det');
       if(!s || !el || s.estado === 'rechazada' || !campos(s) || el.querySelector('#spaEditDatos')) return r;
-      const barra = [...el.querySelectorAll('.section-bar')].find(b=>/Datos del estudiante/i.test(b.textContent)); if(!barra) return r;
+      const barra = [...el.querySelectorAll('.section-bar')].find(b=>/Datos del estudiante/i.test(b.textContent)) || el.querySelector('.section-bar') || el.querySelector('.helptext');
       const b = document.createElement('div'); b.style.margin = '8px 0';
-      b.innerHTML = '<button class="ghost" id="spaEditDatos" type="button" onclick="spaEditarDatos()">✏ Editar datos de la empresa</button>';
-      barra.parentNode.insertBefore(b, barra.nextSibling);
+      const d = s.datos || {}, vacio = !campos(s).some(c=>String(d[c[0]] || '').trim());
+      b.innerHTML = '<button class="ghost" id="spaEditDatos" type="button" onclick="spaEditarDatos()">✏ ' + (vacio ? 'Registrar' : 'Editar') + ' datos de la empresa</button>' +
+        (vacio ? ' <span class="helptext">Esta solicitud no tiene empresa registrada; puedes escribirla aquí.</span>' : '');
+      if(barra) barra.parentNode.insertBefore(b, barra.nextSibling); else el.insertBefore(b, el.firstChild);
     }catch(err){ console.error(err); }
     return r;
   };
