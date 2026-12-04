@@ -864,7 +864,8 @@ async function caAdmVerComoEst(doc){
   d.__soloVer = true;
   const i = d.inscripcion;
   let h = `<div class="note-box" style="background:#EEF3FB;border-color:#C9D8F0;color:#24478F;">👁 <b>Vista de solo lectura.</b> Así ve el estudiante <b>${esc(d.nombre||doc)}</b> (${esc(doc)}) su proceso. Programa: <b>${esc(d.programa||'—')}</b>. No puedes hacer cambios desde aquí.</div>
-    <div class="section-bar teal" style="margin-top:12px;">Contrato de aprendizaje</div>` + caPasosHtml(d) + caSiguienteHtml(d);
+    <div class="section-bar teal" style="margin-top:12px;">Contrato de aprendizaje</div>` + caPasosHtml(d) + caSiguienteHtml(d) +
+    (i && (i.estado === 'pendiente' || i.estado === 'apto') ? '<div class="note-box" style="margin-top:12px;"><b>📄 ¿Ya firmaste tu contrato de aprendizaje?</b><p class="helptext" style="margin:6px 0 0;">Esta tarjeta la ve el estudiante aquí, antes de la hoja de vida: si ya firmó antes del módulo, elige la empresa y sube la <b>carta de fechas</b> y el <b>contrato firmado</b> (2 PDF). No necesita hoja de vida ni postularse. Tú los revisas en Contrato de aprendizaje → Procesos.</p></div>' : '');
   if(i && i.estado === 'apto' && i.hv_completa) h += caProcesoEstudiante(d);
   else if(i && i.estado === 'contratado') h += '';
   if(d.ocultas && d.ocultas.length){
