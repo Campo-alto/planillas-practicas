@@ -11,7 +11,7 @@ async function caRpc(fn, args){
   const { data, error } = await sb.rpc(fn, args||{});
   if(error) throw new Error(error.message);
   // acciones que generan avisos por correo: se envían de inmediato (si falla, la cola los reintenta)
-  if(/^(est_ca_contrato_subir|ca_postular|ca_decidir|ca_emp_crear_oferta|ca_emp_tomar|ca_emp_accion|ca_registrar_empresa|admin_ca_(confirmar|contrato_decidir|empresa_estado|empresa_reenviar|oferta_estado|carta_guardar)|ca_emp_carta_)/.test(fn)){
+  if(/^(est_ca_contrato_subir|ca_postular|ca_decidir|ca_emp_crear_oferta|ca_emp_tomar|ca_emp_accion|ca_registrar_empresa|admin_ca_(verificar|confirmar|contrato_decidir|empresa_estado|empresa_reenviar|oferta_estado|carta_guardar)|ca_emp_carta_)/.test(fn)){
     try{ sb.functions.invoke('enviar-correo', { body:{ action:'notificar_solicitud' } }).then(()=>{}, ()=>{}); }catch(_){}
   }
   return data;
@@ -138,7 +138,8 @@ function caSiguientePaso(d){
 }
 function caSiguienteHtml(d){
   const n = caSiguientePaso(d); if(!n) return '';
-  return `<div class="ca-sig ca-sig-${n.t}"><span class="ca-sig-ic">${n.ic}</span><div><b>${esc(n.ti)}</b><p>${esc(n.tx)}</p></div></div>`;
+  const ob = d.inscripcion && d.inscripcion.estado !== 'no_apto' && d.inscripcion.estado !== 'contratado' ? String(d.inscripcion.observacion || '').trim() : '';
+  return `<div class="ca-sig ca-sig-${n.t}"><span class="ca-sig-ic">${n.ic}</span><div><b>${esc(n.ti)}</b><p>${esc(n.tx)}</p>${ob ? `<div class="note-box" style="margin-top:8px;white-space:pre-line;"><b>Observaciones de la institución:</b>\n${esc(ob)}</div>` : ''}</div></div>`;
 }
 function caLineaHtml(estado){
   const E = ['postulado','entrevista','seleccionado','contratado'], T = ['Postulado','Entrevista','Seleccionado','Contratado'];
