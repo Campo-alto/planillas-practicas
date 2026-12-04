@@ -131,3 +131,18 @@ function sigDataUrl(id){
   if(!p || p.s.empty) return null;
   return p.canvas.toDataURL('image/png');
 }
+
+/* Red de seguridad: si alguien toca un recuadro de firma que NO está activo (la página lo volvió a dibujar después de prepararlo, o la
+   preparación no alcanzó a correr), se activa en ese mismo instante y el trazo se registra con normalidad. Los recuadros de solo lectura
+   (visita bloqueada, práctica finalizada) no se tocan: ya están registrados como bloqueados o con los eventos desactivados. */
+(function(){
+  if(window.__sigRed) return; window.__sigRed = true;
+  document.addEventListener('pointerdown', function(e){
+    const c = e.target && e.target.closest ? e.target.closest('canvas.sigpad') : null;
+    if(!c || !c.id) return;
+    const p = sigPads[c.id];
+    if(p && p.canvas === c && p.abort && !p.abort.signal.aborted) return;   // ya está activo
+    if(c.disabled || getComputedStyle(c).pointerEvents === 'none') return;
+    setupSigPad(c, c.id, null, false);                                       // activa ahora; el evento en curso ya lo recibe
+  }, true);
+})();
