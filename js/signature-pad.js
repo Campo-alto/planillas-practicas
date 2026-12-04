@@ -7,14 +7,16 @@ window.addEventListener('unhandledrejection', function(e){
 });
 
 
-/* ============================= SIGNATURE PAD ============================= */
+/* ============================= SIGNATURE PAD =============================
+   Cuadro de firma. Funciona con mouse, trackpad, dedo (celular/tableta) y lápiz: usa «eventos de puntero» con captura, de modo que el trazo no se corta
+   si el dedo o el mouse sale un momento del recuadro. Si el recuadro estaba oculto (pestaña o ventana cerrada) cuando se preparó, se activa
+   solo cuando se vuelve visible; y si cambia de tamaño (girar el celular, ampliar la ventana) se ajusta conservando la firma ya hecha.
+   Mantiene las funciones de siempre: initSigPad, clearSig, sigDataUrl y updateSigStatus. */
+const SIG_ALTO = 130;
 function initSigPad(id, dataUrl, readOnly){
   const canvas = document.getElementById(id);
   if(!canvas) return;
-  // Espera a que el navegador termine de acomodar el layout (importante cuando
-  // el canvas vive dentro de una tabla, que puede tardar más de un frame) antes
-  // de medir su ancho real — si se mide muy pronto, el ancho sale en 0 y el
-  // lienzo queda sin superficie para dibujar.
+  // Espera a que el navegador termine de acomodar el layout (importante cuando el canvas vive dentro de una tabla o de una ventana)
   requestAnimationFrame(()=>{
     requestAnimationFrame(()=>{
       setupSigPad(canvas, id, dataUrl, readOnly);
@@ -22,53 +24,90 @@ function initSigPad(id, dataUrl, readOnly){
   });
 }
 function setupSigPad(canvas, id, dataUrl, readOnly){
+  if(!canvas.isConnected) return;                          // ya no está en pantalla (se volvió a dibujar la página)
+  const prev = sigPads[id];
+  if(prev && prev.canvas === canvas && prev.abort){ prev.abort.abort(); }   // quita oyentes anteriores de este mismo recuadro
   const ratio = window.devicePixelRatio || 1;
   let rect = canvas.getBoundingClientRect();
   if(rect.width < 10){
-    // Todavía sin layout válido — reintenta una vez más un poco después.
-    setTimeout(()=>setupSigPad(canvas, id, dataUrl, readOnly), 120);
+    // Todavía oculto o sin medidas: se activa solo cuando aparezca (sin reintentos infinitos)
+    if(typeof ResizeObserver === 'function'){
+      const ro = new ResizeObserver(()=>{ if(canvas.getBoundingClientRect().width >= 10){ ro.disconnect(); setupSigPad(canvas, id, dataUrl, readOnly); } });
+      ro.observe(canvas);
+    } else setTimeout(()=>setupSigPad(canvas, id, dataUrl, readOnly), 250);
     return;
   }
-  canvas.width = rect.width * ratio;
-  canvas.height = 130 * ratio;
-  canvas.style.touchAction = 'none';
+  const ctl = new AbortController(), sg = { signal: ctl.signal };
   const ctx = canvas.getContext('2d');
-  ctx.scale(ratio, ratio);
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#0B3D3D';
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  const state_ = {drawing:false, empty:true, lastX:0, lastY:0};
-  sigPads[id] = {canvas, ctx, s: state_};
+  const state_ = {drawing:false, empty:true, lastX:0, lastY:0, ancho:rect.width};
+  sigPads[id] = {canvas, ctx, s: state_, abort: ctl};
+  canvas.style.touchAction = 'none';
+  canvas.style.userSelect = 'none'; canvas.style.webkitUserSelect = 'none';
   canvas.style.opacity = readOnly ? '0.6' : '1';
   canvas.style.cursor = readOnly ? 'not-allowed' : 'crosshair';
 
+  function preparar(ancho, imagen){
+    canvas.width = Math.round(ancho * ratio);
+    canvas.height = Math.round(SIG_ALTO * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0B3D3D';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if(imagen) ctx.drawImage(imagen, 0, 0, ancho, SIG_ALTO);
+    state_.ancho = ancho;
+  }
+  preparar(rect.width, null);
+
   function pos(e){
     const r = canvas.getBoundingClientRect();
-    const t = e.touches ? e.touches[0] : e;
-    return {x: t.clientX - r.left, y: t.clientY - r.top};
+    return {x: (e.clientX - r.left) * (state_.ancho / (r.width || state_.ancho)), y: (e.clientY - r.top) * (SIG_ALTO / (r.height || SIG_ALTO))};
   }
-  function start(e){ if(readOnly) return; e.preventDefault(); const p = pos(e); state_.drawing = true; state_.lastX = p.x; state_.lastY = p.y; }
+  // Si el recuadro cambió de ancho desde que se preparó, se re-mide conservando lo firmado
+  function ajustar(){
+    const w = canvas.getBoundingClientRect().width;
+    if(w >= 10 && Math.abs(w - state_.ancho) > 2){
+      const copia = state_.empty ? null : (()=>{ const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0); return c; })();
+      preparar(w, copia);
+    }
+  }
+  function start(e){
+    if(readOnly) return;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault(); ajustar();
+    try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+    const p = pos(e); state_.drawing = true; state_.lastX = p.x; state_.lastY = p.y;
+    // un toque sin arrastrar deja un punto
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.01, p.y + 0.01); ctx.stroke(); state_.empty = false; updateSigStatus(id);
+  }
   function move(e){
     if(readOnly || !state_.drawing) return;
     e.preventDefault();
-    const p = pos(e);
-    ctx.beginPath(); ctx.moveTo(state_.lastX, state_.lastY); ctx.lineTo(p.x, p.y); ctx.stroke();
-    state_.lastX = p.x; state_.lastY = p.y; state_.empty = false;
+    const lista = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+    (lista.length ? lista : [e]).forEach(ev=>{
+      const p = pos(ev);
+      ctx.beginPath(); ctx.moveTo(state_.lastX, state_.lastY); ctx.lineTo(p.x, p.y); ctx.stroke();
+      state_.lastX = p.x; state_.lastY = p.y;
+    });
+    state_.empty = false;
     updateSigStatus(id);
   }
-  function end(){ state_.drawing = false; }
-  canvas.addEventListener('mousedown', start);
-  canvas.addEventListener('mousemove', move);
-  canvas.addEventListener('mouseup', end);
-  canvas.addEventListener('mouseleave', end);
-  canvas.addEventListener('touchstart', start, {passive:false});
-  canvas.addEventListener('touchmove', move, {passive:false});
-  canvas.addEventListener('touchend', end);
+  function end(e){ state_.drawing = false; try{ canvas.releasePointerCapture(e.pointerId); }catch(_){} }
+  if(window.PointerEvent){
+    canvas.addEventListener('pointerdown', start, sg);
+    canvas.addEventListener('pointermove', move, sg);
+    canvas.addEventListener('pointerup', end, sg);
+    canvas.addEventListener('pointercancel', end, sg);
+  } else {   // navegadores muy antiguos
+    const t = e => (e.touches && e.touches[0]) ? {clientX:e.touches[0].clientX, clientY:e.touches[0].clientY, preventDefault:()=>e.preventDefault(), button:0, pointerType:'touch'} : e;
+    canvas.addEventListener('mousedown', e=>start(e), sg); canvas.addEventListener('mousemove', e=>move(e), sg);
+    canvas.addEventListener('mouseup', e=>end(e), sg); canvas.addEventListener('mouseleave', e=>end(e), sg);
+    canvas.addEventListener('touchstart', e=>start(t(e)), Object.assign({passive:false}, sg)); canvas.addEventListener('touchmove', e=>move(t(e)), Object.assign({passive:false}, sg));
+    canvas.addEventListener('touchend', e=>end(e), sg);
+  }
+  canvas.addEventListener('contextmenu', e=>e.preventDefault(), sg);
 
   if(dataUrl){
     const img = new Image();
-    img.onload = ()=>{ ctx.drawImage(img,0,0, rect.width, 130); state_.empty = false; updateSigStatus(id); };
+    img.onload = ()=>{ ctx.drawImage(img, 0, 0, state_.ancho, SIG_ALTO); state_.empty = false; updateSigStatus(id); };
     img.src = dataUrl;
   } else {
     updateSigStatus(id);
