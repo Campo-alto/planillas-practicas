@@ -250,6 +250,12 @@ async function spaVerificar(accion){
   if(error){ toast(error.message, true); return; }
   await spaPostVerificar(accion, data);
 }
+/* Mes de la ventana «10 al 18»: el actual si aún no pasó el 18; si ya pasó, el siguiente (igual que el aviso de la plataforma) */
+function spaMesAsignacion(){
+  const M = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const b = new Date(new Date().toLocaleString('en-US', { timeZone:'America/Bogota' })); if(b.getDate() > 18) b.setMonth(b.getMonth() + 1, 1);
+  return M[b.getMonth()];
+}
 async function spaPostVerificar(accion, data){
   const firma = '\n\nPolitécnico Campoalto';
   let asunto, texto;
@@ -257,7 +263,7 @@ async function spaPostVerificar(accion, data){
     asunto = 'Tu solicitud de práctica fue aprobada';
     texto = 'Hola ' + data.nombre + ',\n\nVerificamos que estás al día en lo financiero y en lo académico. Tu solicitud de práctica (' + data.modalidad + ') fue APROBADA.\n\n' +
       (/rap|aprendizajes previos|homologaci/i.test(data.modalidad) ? 'Se te enviará tu planilla y se coordinará la reunión con el supervisor y la empresa para calificar tu experiencia.' :
-       /rlp|lugar de pr|validaci/i.test(data.modalidad) ? 'Tu planilla quedó asociada al lugar de prácticas que indicaste; continúa con ella en la plataforma.' : 'Ingresa a la plataforma para continuar con tu asignación.') + firma;
+       /rlp|lugar de pr|validaci/i.test(data.modalidad) ? 'Tu planilla quedó asociada al lugar de prácticas que indicaste; continúa con ella en la plataforma.' : 'Ingresa a la plataforma para continuar con tu asignación del 10 al 18 de ' + spaMesAsignacion() + '.') + firma;
   } else if(accion === 'pendiente'){
     asunto = 'Tu solicitud de práctica sigue en verificación';
     texto = 'Hola ' + data.nombre + ',\n\nTus documentos están aprobados, pero tu solicitud (' + data.modalidad + ') sigue en espera.\n\nPendiente por resolver: ' + data.observacion + '\n\nCuando lo resuelvas, comunícate con la institución.' + firma;
