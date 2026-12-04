@@ -3,6 +3,15 @@
    ningún otro supervisor puede abrir a ese estudiante (lo impone la base de datos). Al terminar, «Finalizar seguimiento» la cierra.
    Requiere visitas-supervisor-general-etapa25.sql. */
 let svVisitas = [], svFechas = {}, svDisp = [], svPerms = null;
+let svDatosSol = {};
+/* Datos que el estudiante diligenció en su solicitud (lugar de práctica en RLP, experiencia en RAP): dirección, teléfono, correo, etc. */
+const SV_ETQ = { lugar_nombre:'Empresa o lugar', lugar_direccion:'Dirección', lugar_ciudad:'Ciudad', lugar_contacto:'Persona de contacto', lugar_telefono:'Teléfono', lugar_correo:'Correo',
+  exp_entidad:'Empresa o entidad', exp_cargo:'Cargo', exp_tiempo:'Tiempo de experiencia', exp_contacto:'Jefe o contacto', exp_telefono:'Teléfono', exp_correo:'Correo' };
+function svDatosHtml(doc){
+  const x = svDatosSol[doc]; if(!x || !x.datos) return '';
+  const filas = Object.keys(SV_ETQ).filter(k=>x.datos[k]).map(k=>'<div><span class="aud-ref">' + esc(SV_ETQ[k]) + ':</span> ' + (/_correo$/.test(k) ? '<a href="mailto:' + esc(x.datos[k]) + '">' + esc(x.datos[k]) + '</a>' : /_telefono$/.test(k) ? '<a href="tel:' + esc(String(x.datos[k]).replace(/[^0-9+]/g, '')) + '">' + esc(x.datos[k]) + '</a>' : esc(x.datos[k])) + '</div>').join('');
+  return filas ? '<details style="margin-top:6px;" open><summary style="cursor:pointer;font-size:12.5px;"><b>' + (x.tipo === 'rap' ? 'Datos de la experiencia (RAP)' : 'Datos de la empresa (RLP)') + '</b> · diligenciados por el estudiante</summary><div style="font-size:12.5px;line-height:1.5;margin-top:4px;">' + filas + '</div></details>' : '';
+}
 /* Funciones habilitadas al rol «Supervisor» en Roles y permisos (null = aún no se sabe; antes de la etapa 54 todo está permitido salvo el reporte).
    Esto solo ordena lo que se VE: la base de datos rechaza cualquier función sin permiso (rol-supervisor-etapa54.sql). */
 function svPuede(m){ return svPerms === null ? (m !== 'supv_reporte' && m.indexOf('supa_') !== 0) : svPerms.indexOf(m) >= 0; }
@@ -30,6 +39,7 @@ async function svCargar(){
   const { data, error } = await sb.rpc('sup_mis_visitas', { p_token: state.token });
   if(error){ c.innerHTML = '<div class="section-bar deep">Mis visitas asignadas</div><p style="color:var(--muted);font-size:13px;">No se pudo cargar la lista (' + esc(error.message) + ').</p>'; return; }
   svVisitas = data || [];
+  svDatosSol = {}; try{ const rd = await sb.rpc('sup_datos_solicitud', { p_token: state.token }); (rd.data || []).forEach(x=>{ svDatosSol[x.documento] = x; }); }catch(_){}
   svFechas = {}; try{ const r = await sb.rpc('sup_visitas_fechas', { p_token: state.token }); (r.data || []).forEach(x=>{ (svFechas[x.documento] = svFechas[x.documento] || {})[x.visita] = x; }); }catch(_){}
   const f = iso => new Date(iso).toLocaleDateString('es-CO', { timeZone:'America/Bogota', day:'2-digit', month:'2-digit', year:'numeric' });
   const etq = l => !l ? '' : ({ pendiente:'<span class="cor-est cor-pendiente">Falta tu concepto</span>', apto:'<span class="cor-est cor-enviado">Lugar apto</span>', confirmada:'<span class="cor-est cor-enviado">Lugar apto · empresa con acceso</span>' }[l.estado] || '');
@@ -37,7 +47,7 @@ async function svCargar(){
     ? '<p class="helptext">Estos estudiantes están bajo tu responsabilidad: ningún otro supervisor puede ver su información mientras la visita esté asignada a ti. En RLP y RAP, después de visitar el lugar debes registrar tu <b>concepto</b>: si es apto la empresa recibe su acceso; si no, el estudiante podrá elegir otro lugar.</p><div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Estudiante</th><th>Modalidad</th><th>Lugar de prácticas</th><th>Asignada y fechas de visita</th><th></th></tr></thead><tbody>' +
       svVisitas.map((v,i)=>{ const l = v.lugar; return `<tr><td><b>${esc(v.nombre || '')}</b><br><span class="aud-ref">Doc. ${esc(v.documento)}</span>${v.nota ? '<br><i>' + esc(v.nota) + '</i>' : ''}<br>${typeof jiContactoHtml === 'function' ? jiContactoHtml(v.jefe) : ''}</td>
         <td>${esc(v.modalidad)}</td>
-        <td>${l ? '<b>' + esc(l.nombre) + '</b>' + (l.intento > 1 ? ' <span class="aud-ref">(lugar n.º ' + l.intento + ')</span>' : '') + '<br><span class="aud-ref">' + esc([l.direccion, l.ciudad].filter(Boolean).join(', ') || '—') + '<br>Contacto: ' + esc(l.contacto || '—') + (l.telefono ? ' · ' + esc(l.telefono) : '') + '</span><br>' + etq(l) + (l.observaciones ? '<br><i>' + esc(l.observaciones) + '</i>' : '') : esc(v.sitio || '—')}</td>
+        <td>${l ? '<b>' + esc(l.nombre) + '</b>' + (l.intento > 1 ? ' <span class="aud-ref">(lugar n.º ' + l.intento + ')</span>' : '') + '<br><span class="aud-ref">' + esc([l.direccion, l.ciudad].filter(Boolean).join(', ') || '—') + '<br>Contacto: ' + esc(l.contacto || '—') + (l.telefono ? ' · ' + esc(l.telefono) : '') + '</span><br>' + etq(l) + (l.observaciones ? '<br><i>' + esc(l.observaciones) + '</i>' : '') : esc(v.sitio || '—')}${svDatosHtml(v.documento)}</td>
         <td class="aud-nw">${f(v.asignada)}<br>${svFechasHtml(v.documento)}</td>
         <td>${svPuede('supv_registrar') || svPuede('supv_mis_visitas') ? `<button class="primary" onclick="svAbrir(${i})">Abrir</button>` : ''} ${svPuede('supv_fechas') ? `<button class="ghost" onclick="svFechaModal('${esc(v.documento)}', null)">📅 ${svEsRap(v.modalidad) ? 'Fecha de la reunión' : 'Fecha de visita'}</button>` : ''} ${svPuede('supv_registrar') && l && l.estado === 'pendiente' ? `<button class="primary" onclick="svConcepto(${i})">Concepto del lugar</button>` : ''} ${svPuede('supv_registrar') ? `<button class="ghost" onclick="svFinalizar(${i})">Finalizar seguimiento</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>'
     : '<p style="color:var(--muted);font-size:13.5px;">No tienes visitas asignadas por ahora. Cuando el supervisor general te asigne una, la verás aquí y recibirás un correo.</p>');
