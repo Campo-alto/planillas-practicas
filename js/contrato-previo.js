@@ -7,7 +7,7 @@
   const _r = caRenderEstudiante;
   function puede(d){
     const i = d && d.inscripcion;
-    return !!(d && d.aplica && !d.__soloVer && i && (i.estado === 'pendiente' || i.estado === 'apto'));
+    return !!(d && d.aplica && i && (i.estado === 'pendiente' || i.estado === 'apto'));
   }
   caRenderEstudiante = function(){
     const r = _r.apply(this, arguments);
@@ -19,8 +19,10 @@
     const el = document.getElementById('estCaCard'); if(!el || document.getElementById('cpCard')) return;
     const box = document.createElement('div'); box.id = 'cpCard'; box.className = 'note-box'; box.style.marginTop = '16px';
     box.innerHTML = '<b>📄 ¿Ya firmaste tu contrato de aprendizaje?</b><div id="cpCuerpo" style="margin-top:8px;"><span class="helptext">Cargando…</span></div><div id="cpMsg" style="margin-top:6px;font-size:13px;"></div>';
-    el.appendChild(box);
+    const sig = el.querySelector('.ca-sig');   // justo debajo del «siguiente paso», antes de la hoja de vida
+    if(sig) sig.insertAdjacentElement('afterend', box); else el.appendChild(box);
     const c = document.getElementById('cpCuerpo');
+    if(caEst && caEst.__soloVer){ c.innerHTML = '<p class="helptext" style="margin:0;">Vista previa: aquí el estudiante indica que ya firmó, elige la empresa y sube la <b>carta de fechas</b> y el <b>contrato firmado</b> (2 PDF). No necesita hoja de vida ni postularse. Tú los revisas en Contrato de aprendizaje → Procesos.</p>'; return; }
     let est, emp = [];
     try{ est = await caRpc('est_ca_previo_estado', { p_token: state.token }); }
     catch(e){ c.innerHTML = '<span style="color:var(--danger)">' + esc(e.message) + falta(e) + '</span>'; return; }
