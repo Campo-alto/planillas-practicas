@@ -582,7 +582,7 @@ async function caAdmPintar(){
   showScreen('screen-admin-ca');
   const fn = { ins:'admin_ca_inscripciones', emp:'admin_ca_empresas', ofe:'admin_ca_ofertas', pro:'admin_ca_postulaciones' }[caAdmTab];
   if(caAdmTab==='pro'){ caCartasAdm = {}; try{ (await caRpc('admin_ca_cartas')).forEach(c=>{ caCartasAdm[c.post] = c; }); }catch(_){} }
-  if(caAdmTab==='pro'){ caContratosAdm = {}; try{ (await caRpc('admin_ca_contratos')).forEach(c=>{ caContratosAdm[c.post] = c; }); }catch(_){} }
+  if(caAdmTab==='pro'){ caContratosAdm = {}; try{ (await caRpc('admin_ca_contratos')).forEach(c=>{ caContratosAdm[c.post] = c; }); }catch(_){} try{ (await caRpc('admin_ca_contratos_extra')).forEach(c=>{ if(caContratosAdm[c.post]) Object.assign(caContratosAdm[c.post], { previo:c.previo, carta:c.carta }); }); }catch(_){} }
   try{ caAdmFull[caAdmTab] = await caRpc(fn); }catch(e){ document.getElementById('caAdmBody').innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; return; }
   caAdmFiltroPintar();
   caAdmAplicar();
@@ -792,11 +792,12 @@ var caContratosAdm = {};
 function caContratoAdmHtml(x){
   const c = caContratosAdm[x.id];
   if(!c) return '<span class="helptext" style="display:block;margin:4px 0;">⏳ Esperando el contrato firmado del estudiante.</span>';
-  const ver = `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Ver contrato</button> `;
+  const ver = (c.previo ? '<span class="helptext" style="display:block;margin:4px 0;">📌 Contrato ya firmado antes del módulo (sin hoja de vida ni postulación).' + (c.carta ? '' : ' <b style="color:var(--danger)">Sin carta de fechas.</b>') + '</span>' : '') + `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Ver contrato</button> ` + (c.previo && c.carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">📎 Ver carta de fechas</button> ` : '');
   if(c.estado === 'pendiente') return ver + `<button class="primary" onclick="caAdmContratoDecidir('${x.id}', true)">✔ Aceptar y confirmar contratación</button> <button class="danger" onclick="caAdmContratoDecidir('${x.id}', false)">↩ Devolver</button> `;
   if(c.estado === 'rechazado') return ver + '<span class="helptext" style="display:block;margin:4px 0;">↩ Devuelto: ' + esc(c.observacion || '') + ' — esperando el contrato corregido.</span>';
   return ver;
 }
+function caAdmVerCarta(id){ return spaVisorPdf('Carta de fechas', ()=>sb.rpc('admin_ca_contrato_carta_doc', { p_post: id })); }
 function caAdmVerContrato(id){ return spaVisorPdf('Contrato firmado', ()=>sb.rpc('admin_ca_contrato_doc', { p_post: id })); }
 async function caAdmContratoDecidir(id, aceptar){
   let obs = '';
