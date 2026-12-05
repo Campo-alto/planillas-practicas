@@ -539,7 +539,7 @@ async function accesoEnviarCorreo(email, nombre, password){
   try{
     const url = typeof corUrl === 'function' ? corUrl() : location.origin + '/';
     const texto = 'Hola' + (nombre ? ' ' + nombre : '') + ',\n\nYa tienes acceso a la plataforma de prácticas del Politécnico Campoalto para calificar a los estudiantes de tu empresa.\n\n' +
-      'Ingresa en: ' + url + '\nElige «Empresa».\nUsuario: ' + email + '\nContraseña: ' + password + '\n\nTe recomendamos cambiarla después de ingresar (botón «Cambiar contraseña»). Si la olvidas, usa «¿Olvidaste tu contraseña?».\n' +
+      'Ingresa en: ' + url + '\nElige «Empresa».\nUsuario: ' + email + '\nContraseña: ' + password + '\n\nEsta contraseña es temporal: al ingresar por primera vez la plataforma te pedirá elegir una contraseña propia. Si la olvidas, usa «¿Olvidaste tu contraseña?».\n' +
       'No compartas esta información. Si no esperabas este mensaje, ignóralo.\n\nPolitécnico Campoalto';
     const r = await correoEnviarItems('clave', [{ to: email, asunto: 'Acceso a la plataforma de prácticas - Politécnico Campoalto', texto }]);
     if(r && r.errores && r.errores.length) return { ok:false, error: String(r.errores[0].error || r.errores[0]) };
