@@ -56,4 +56,43 @@
       return r;
     });
   };
+
+  /* ---------- Botón «Cambiar contraseña» (voluntario) para empresa y supervisor con sesión abierta ---------- */
+  function cambioVoluntario(){
+    if(typeof state === 'undefined' || !state.token){ if(typeof toast === 'function') toast('Inicia sesión primero', true); return; }
+    const prev = document.getElementById('rccModal2'); if(prev) prev.remove();
+    const m = document.createElement('div'); m.id = 'rccModal2'; m.className = 'cor-modal'; m.style.zIndex = 99999;
+    m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:460px;">
+      <h3 style="margin:0 0 6px;">Cambiar contraseña</h3>
+      <div class="field"><label>Contraseña actual</label><input type="password" id="rcvA" autocomplete="current-password" maxlength="72"></div>
+      <div class="field"><label>Contraseña nueva (8 a 72 caracteres)</label><input type="password" id="rcvN1" autocomplete="new-password" maxlength="72"></div>
+      <div class="field"><label>Repite la contraseña nueva</label><input type="password" id="rcvN2" autocomplete="new-password" maxlength="72"></div>
+      <div id="rcvMsg" style="margin-top:6px;font-size:13px;"></div>
+      <div class="actions-row" style="justify-content:flex-end;margin-top:12px;"><button class="ghost" id="rcvX">Cancelar</button><button class="primary" id="rcvOk">Guardar</button></div></div>`;
+    document.body.appendChild(m);
+    try{ if(typeof initPwToggles === 'function') initPwToggles(); }catch(_){}
+    const msg = t => { document.getElementById('rcvMsg').innerHTML = '<span style="color:var(--danger)">' + E(t) + '</span>'; };
+    document.getElementById('rcvX').onclick = ()=>m.remove();
+    document.getElementById('rcvOk').onclick = async ()=>{
+      const a = document.getElementById('rcvA').value, n1 = document.getElementById('rcvN1').value, n2 = document.getElementById('rcvN2').value, btn = document.getElementById('rcvOk');
+      if(!a || !n1 || !n2) return msg('Completa los tres campos.');
+      if(n1.length < 8) return msg('La contraseña nueva debe tener al menos 8 caracteres.');
+      if(n1 !== n2) return msg('Las contraseñas nuevas no coinciden.');
+      btn.disabled = true;
+      const r = await orig('role_cambiar_password', { p_token: state.token, p_actual: a, p_nueva: n1 });
+      btn.disabled = false;
+      if(r.error) return msg(r.error.message);
+      m.remove(); try{ if(typeof toast === 'function') toast('Contraseña actualizada'); }catch(_){}
+    };
+  }
+  window.rccCambiar = cambioVoluntario;
+  function ponerBotones(){
+    document.querySelectorAll('button[onclick="roleLogout()"]').forEach(b=>{
+      const pantalla = b.closest('.screen'); if(!pantalla || /estudiante/.test(pantalla.id)) return;
+      if(b.parentNode.querySelector('.rcc-btn')) return;
+      const n = document.createElement('button'); n.className = 'ghost rcc-btn'; n.textContent = '🔑 Cambiar contraseña'; n.onclick = cambioVoluntario;
+      b.parentNode.insertBefore(n, b);
+    });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ponerBotones); else ponerBotones();
 })();
