@@ -72,10 +72,15 @@ async function egEditar(doc){
   egRotMap = {}; egRot0 = Number(data.rotacion) || 1;
   try{ const r = await sb.from('modalidades').select('nombre,rotaciones').order('nombre'); mods = (r.data || []).map(x=>x.nombre); (r.data || []).forEach(x=>{ egRotMap[x.nombre] = Number(x.rotaciones) || 1; }); }catch(_){}
   try{ const r = await sb.from('programas').select('nombre').order('nombre'); progs = (r.data || []).map(x=>x.nombre); }catch(_){}
+  let jors = [];
+  try{ const r = await sb.rpc('jornadas_activas'); if(!r.error && Array.isArray(r.data)) jors = r.data.slice(); }catch(_){}
+  if(data.jornada_solicitada && !jors.some(j=>String(j).toLowerCase() === String(data.jornada_solicitada).toLowerCase())) jors.unshift(data.jornada_solicitada);
   if(data.modalidad && !mods.includes(data.modalidad)) mods.unshift(data.modalidad);
   const prev = document.getElementById('egModal'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id = 'egModal'; m.className = 'cor-modal';
-  const campo = ([k, et])=> k === 'programa'
+  const campo = ([k, et])=> k === 'jornada_solicitada' && jors.length
+    ? `<div class="field"><label>${et}</label><select id="eg-${k}"><option value="">Sin jornada</option>${jors.map(j=>`<option value="${esc(j)}"${String(j).toLowerCase() === String(data[k] || '').toLowerCase() ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select></div>`
+    : k === 'programa'
     ? `<div class="field"><label>${et}</label><input id="eg-${k}" list="eg-progs" maxlength="200" value="${esc(data[k] || '')}"><datalist id="eg-progs">${progs.map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>`
     : `<div class="field"><label>${et}</label><input id="eg-${k}" maxlength="${k === 'correo' ? 120 : 80}" value="${esc(data[k] || '')}"></div>`;
   m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:640px;">
