@@ -351,7 +351,18 @@ function adminListExportar(formato){
   if(formato==='pdf') pdfTablaDescargar({ titulo:'Estudiantes registrados', archivo:'estudiantes-registrados', head, rows });
   else ieDescargarXlsx('estudiantes-registrados', head, rows, 'Estudiantes', 'Estudiantes registrados');
 }
-function jumpToAdmin(doc){
+async function jumpToAdmin(doc){
   document.getElementById('lookupDoc').value = doc;
-  doLookup();
+  // Si la ficha no se abre, se avisa con el motivo (antes el error quedaba en un mensaje fuera de pantalla y parecía que «no pasaba nada»)
+  try{
+    await doLookup();
+    const act = document.querySelector('.screen.active');
+    if(act && act.id === 'screen-lookup'){
+      const m = document.getElementById('lookupMsg'), t = m ? (m.textContent || '').trim() : '';
+      toast('No se pudo abrir la ficha de ' + doc + (t ? ': ' + t : '. Abre la consola (F12) y envíanos el error en rojo.'), true);
+    }
+  }catch(e){
+    console.error('Abrir ficha de ' + doc, e);
+    toast('No se pudo abrir la ficha de ' + doc + ': ' + (e && e.message ? e.message : e), true);
+  }
 }
