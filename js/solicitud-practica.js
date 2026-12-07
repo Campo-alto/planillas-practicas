@@ -134,7 +134,9 @@ function spRender(){
   const m = mods.find(x=>x.id === spSel);
   if(m){
     h += `<div class="subhead" style="margin-top:14px;">Tus datos · ${esc(m.nombre)}</div><div class="field-row">
-      ${typeof renderAreaProgramaSelects === 'function' ? renderAreaProgramaSelects('sp', dato.programa || '') : ''}
+      ${(e.datos_estudiante && String(e.datos_estudiante.programa || '').trim())
+        ? '<div class="field" style="flex:2 1 320px;"><label>Programa</label><input id="sp-programa" value="' + escapeAttr(String(e.datos_estudiante.programa).trim()) + '" readonly style="background:#F1EFE8;"><p class="helptext" style="margin:4px 0 0;">Es el programa registrado por la institución. Si no es el tuyo, comunícate con ella antes de enviar.</p></div>'
+        : (typeof renderAreaProgramaSelects === 'function' ? renderAreaProgramaSelects('sp', dato.programa || '') : '')}
       <div class="field"><label>Sede *</label><input id="sp-sede" maxlength="80" value="${escapeAttr(dato.sede || '')}"></div>
       <div class="field"><label>Semestre *</label><input id="sp-semestre" maxlength="20" value="${escapeAttr(dato.semestre || '')}"></div>
       <div class="field"><label>Periodo académico *</label><input id="sp-periodo" maxlength="30" placeholder="Ej. 2026-2" value="${escapeAttr(dato.periodo || '')}"></div>
