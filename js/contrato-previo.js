@@ -61,4 +61,57 @@
       toast('Carta y contrato enviados a la institución'); await caCargarEstudiante();
     }catch(e){ btn.disabled = false; fallo(e.message + falta(e)); }
   };
+
+  /* ---------- Institución: botón «📌 Ya firmó contrato» en Inscripciones (para quien se inscribió mal) ---------- */
+  if(typeof caAdmIns === 'function'){
+    const _ai = caAdmIns;
+    caAdmIns = function(){
+      const r = _ai.apply(this, arguments);
+      try{
+        document.querySelectorAll('#caAdmBody button[onclick^="caAdmVerComoEst("]').forEach(b=>{
+          const m = /caAdmVerComoEst\('([^']+)'\)/.exec(b.getAttribute('onclick') || ''); if(!m) return;
+          const x = ((caAdmData && caAdmData.ins) || []).find(i=>i.documento === m[1]);
+          if(!x || x.estado === 'contratado' || b.parentNode.querySelector('.cp-adm-firmo')) return;
+          const n = document.createElement('button'); n.className = 'ghost cp-del cp-adm-firmo'; n.type = 'button'; n.textContent = '📌 Ya firmó contrato';
+          n.title = 'Registrar su contrato ya firmado (carta de fechas + contrato) sin hoja de vida ni postulación';
+          n.onclick = ()=>cpAdmAbrir(m[1]); b.insertAdjacentElement('afterend', n);
+        });
+      }catch(_){}
+      return r;
+    };
+  }
+  window.cpAdmAbrir = async function(doc){
+    const x = ((caAdmData && caAdmData.ins) || []).find(i=>i.documento === doc) || { documento: doc, nombre: doc };
+    let emp = [];
+    try{ emp = (await caRpc('admin_ca_empresas')).filter(e=>e.estado === 'aprobada'); }catch(err){ toast(err.message, true); return; }
+    const prev = document.getElementById('cpAdmModal'); if(prev) prev.remove();
+    const m = document.createElement('div'); m.id = 'cpAdmModal'; m.className = 'cor-modal';
+    m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:560px;">
+      <h3 style="margin:0 0 6px;">📌 Contrato ya firmado</h3>
+      <p class="helptext" style="margin:0 0 10px;"><b>${esc(x.nombre)}</b> (${esc(x.documento)}) ya firmó su contrato de aprendizaje fuera del módulo. Sube su <b>carta de fechas</b> y el <b>contrato firmado</b> (2 PDF): no hará hoja de vida ni postulación. Quedará por revisar en Contrato de aprendizaje → Procesos; allí lo aceptas (con pagos al día) y se habilitan sus planillas.</p>
+      <div class="field"><label>Empresa con la que firmó *</label><select id="cpaEmp"><option value="">— Elige la empresa —</option>${emp.map(e=>'<option value="' + esc(e.id) + '">' + esc(e.razon_social) + (e.ciudad ? ' · ' + esc(e.ciudad) : '') + '</option>').join('')}</select>
+        <p class="helptext" style="margin-top:4px;">Solo salen empresas aprobadas. Si no está, apruébala o créala en la pestaña Empresas.</p></div>
+      <div class="field-row"><div class="field"><label>Carta de fechas (PDF) *</label><input type="file" id="cpaCarta" accept="application/pdf,.pdf"></div>
+        <div class="field"><label>Contrato firmado (PDF) *</label><input type="file" id="cpaArch" accept="application/pdf,.pdf"></div></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:8px 0;"><input type="checkbox" id="cpaOk" style="margin-top:3px;"> <span>Confirmo que el contrato está firmado por el estudiante y la empresa.</span></label>
+      <div id="cpaMsg" style="font-size:13px;margin-bottom:6px;"></div>
+      <div class="actions-row" style="justify-content:flex-end;"><button class="ghost" id="cpaX" type="button">Cancelar</button><button class="primary" id="cpaOkBtn" type="button">Registrar contrato</button></div></div>`;
+    document.body.appendChild(m);
+    const fallo = t=>{ document.getElementById('cpaMsg').innerHTML = '<span style="color:var(--danger)">' + esc(t) + '</span>'; };
+    document.getElementById('cpaX').onclick = ()=>m.remove();
+    document.getElementById('cpaOkBtn').onclick = async ()=>{
+      const e = document.getElementById('cpaEmp').value, a = document.getElementById('cpaArch').files[0], k = document.getElementById('cpaCarta').files[0], btn = document.getElementById('cpaOkBtn');
+      if(!e) return fallo('Elige la empresa.');
+      if(!k) return fallo('Falta la carta de fechas (PDF).');
+      if(!a) return fallo('Falta el contrato firmado (PDF).');
+      if(!document.getElementById('cpaOk').checked) return fallo('Marca la confirmación de que el contrato está firmado por ambas partes.');
+      for(const f of [k, a]){ if(!/\.pdf$/i.test(f.name)) return fallo('Los dos archivos deben ser PDF.'); if(f.size > 3 * 1048576) return fallo('«' + f.name + '» pesa más de 3 MB. Comprímelo e inténtalo de nuevo.'); }
+      btn.disabled = true; document.getElementById('cpaMsg').innerHTML = '<span style="color:var(--muted)">Subiendo…</span>';
+      try{
+        const r = await caRpc('admin_ca_previo_subir', { p_documento: doc, p_empresa: e, p_nombre: a.name, p_base64: await caLeerB64(a), p_carta_nombre: k.name, p_carta_base64: await caLeerB64(k) });
+        m.remove(); toast('Contrato registrado' + (r && r.empresa ? ' (' + r.empresa + ')' : '') + '. Revísalo y acéptalo en Procesos.');
+        if(typeof caAdmPintar === 'function') caAdmPintar();
+      }catch(err){ btn.disabled = false; fallo(err.message + (/does not exist|Could not find/i.test(err.message) ? ' (¿ejecutaste contrato-previo-por-institucion-etapa114.sql?)' : '')); }
+    };
+  };
 })();
