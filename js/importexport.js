@@ -53,6 +53,17 @@ function ieModalidad(texto){
   const c = ms.filter(m=>m.k.length >= 4 && (k.includes(m.k) || m.k.includes(k)));
   return c.length === 1 ? c[0].n : null;
 }
+// Fecha de Excel o texto → 'aaaa-mm-dd'; '' si viene vacía; false si no se entiende
+function ieFecha(t){
+  const x = ieStr(t, 30); if(!x) return '';
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(x), y, mo, d;
+  if(m){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if((m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/.exec(x))){ d = +m[1]; mo = +m[2]; y = +m[3]; if(y < 100) y += 2000; }
+  else if(/^\d{5}$/.test(x)){ const dt = new Date(Math.round((+x - 25569) * 86400 * 1000)); y = dt.getUTCFullYear(); mo = dt.getUTCMonth() + 1; d = dt.getUTCDate(); }
+  else return false;
+  const dt = new Date(Date.UTC(y, mo - 1, d)); if(dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return false;
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
 function ieDocumento(t){ return ieStr(t, 40).replace(/[\s.,\-_]/g, ''); }
 
 const IE_DATASETS = {
@@ -134,20 +145,21 @@ const IE_DATASETS = {
 
   empresas: {
     titulo: 'Empresas', archivo: 'empresas',
-    cols: ['Nombre','Categoría','NIT','Dirección','Ciudad','Teléfono','Correo','Contacto','Requisitos','Programa','Jornada','Cupos'],
-    ejemplo: ['Clínica Ejemplo S.A.S.','Prácticas no remuneradas','900123456','Calle 1 # 2-3','Bogotá','6011234567','contacto@clinica.com','María López','Uniforme blanco, hoja de vida formato Campoalto','','Mañana','2'],
+    cols: ['Nombre','Categoría','NIT','Dirección','Ciudad','Teléfono','Correo','Contacto','Requisitos','Programa','Jornada','Cupos','Horario','Días','Fecha inicio','Fecha fin','Funciones'],
+    ejemplo: ['Clínica Ejemplo S.A.S.','Prácticas no remuneradas','900123456','Calle 1 # 2-3','Bogotá','6011234567','contacto@clinica.com','María López','Uniforme blanco, hoja de vida formato Campoalto','','Mañana','2','08:00 a 17:00','Lunes a viernes','2027-02-01','2027-07-30','Apoyo en admisiones'],
     aliases: { nombre:'nombre', empresa:'nombre', 'nombre de la empresa':'nombre', categoria:'categoria', nit:'nit', direccion:'direccion', ciudad:'ciudad', telefono:'telefono',
-               correo:'correo', contacto:'contacto', 'persona de contacto':'contacto', requisitos:'requisitos', programa:'programa', jornada:'jornada', cupos:'cupos' },
+               correo:'correo', contacto:'contacto', 'persona de contacto':'contacto', requisitos:'requisitos', programa:'programa', jornada:'jornada', cupos:'cupos',
+               horario:'horario', dias:'dias', 'fecha inicio':'inicio', 'fecha de inicio':'inicio', inicio:'inicio', 'fecha fin':'fin', 'fecha de fin':'fin', 'fecha finalizacion':'fin', 'fecha de finalizacion':'fin', fin:'fin', funciones:'funciones' },
     importable: true,
     async exportar(){
-      const { data, error } = await sb.from('empresas_practica').select('*, cupos_empresa(programa,jornada,cupos_total,cupos_ocupados)').order('nombre');
+      const { data, error } = await sb.from('empresas_practica').select('*, cupos_empresa(programa,jornada,cupos_total,cupos_ocupados,horario,dias,fecha_inicio,fecha_fin,funciones)').order('nombre').order('direccion');
       if(error) throw error;
       const rows = [];
       (data||[]).forEach(e=>{
         const base = [e.nombre, nombreCategoria(e.categoria||'practica_no_remunerada'), e.nit, e.direccion, e.ciudad, e.telefono, e.correo, e.contacto, e.requisitos];
         const cs = e.cupos_empresa||[];
-        if(!cs.length) rows.push(base.concat(['','','',e.activa?'Sí':'No','']));
-        cs.forEach(c=>rows.push(base.concat([c.programa, c.jornada, c.cupos_total, e.activa?'Sí':'No', c.cupos_ocupados])));
+        if(!cs.length) rows.push(base.concat(['','','','','','','','',e.activa?'Sí':'No','']));
+        cs.forEach(c=>rows.push(base.concat([c.programa, c.jornada, c.cupos_total, c.horario||'', c.dias||'', c.fecha_inicio||'', c.fecha_fin||'', c.funciones||'', e.activa?'Sí':'No', c.cupos_ocupados])));
       });
       return { head: this.cols.concat(['Activa','Cupos ocupados']), rows };
     },
@@ -155,8 +167,21 @@ const IE_DATASETS = {
       await loadProgramas();
       const progs = (programasCache||[]).map(p=>p.nombre);
       const validas = [], errores = [];
+      // Una empresa con varias sucursales se escribe UNA vez: las filas siguientes pueden dejar vacíos el nombre, la categoría, el NIT, etc.
+      // (también sirven las celdas combinadas de Excel). Cada dirección distinta es una sucursal con sus propios cupos y horarios.
+      const HEREDA = ['categoria','nit','ciudad','telefono','correo','contacto','requisitos'];
+      let ant = null;
       filas.forEach(f=>{
         const r = f.v, e = [];
+        if(ant){
+          const sinNombre = ieStr(r.nombre) === '';
+          if(sinNombre || ieNorm(r.nombre) === ieNorm(ant.nombre)){
+            if(sinNombre) r.nombre = ant.nombre;
+            HEREDA.forEach(k=>{ if(ieStr(r[k]) === '' && ant[k] != null) r[k] = ant[k]; });
+            if(sinNombre && ieStr(r.direccion) === '') r.direccion = ant.direccion;
+          }
+        }
+        ant = { nombre: r.nombre, direccion: r.direccion }; HEREDA.forEach(k=>{ ant[k] = r[k]; });
         const nombre = ieStr(r.nombre);
         if(nombre.length < 2) e.push('falta el nombre de la empresa');
         const catTxt = ieNorm(r.categoria);
@@ -171,44 +196,69 @@ const IE_DATASETS = {
           cupos = parseInt(ieStr(r.cupos), 10);
           if(isNaN(cupos) || cupos < 0 || cupos > 500) e.push('cupos debe ser un número entre 0 y 500');
         }
+        const ini = ieFecha(r.inicio), fin = ieFecha(r.fin);
+        if(ini === false) e.push('fecha de inicio no válida ("'+ieStr(r.inicio,30)+'"; usa aaaa-mm-dd o dd/mm/aaaa)');
+        if(fin === false) e.push('fecha fin no válida ("'+ieStr(r.fin,30)+'"; usa aaaa-mm-dd o dd/mm/aaaa)');
+        if(ini && fin && fin < ini) e.push('la fecha fin es anterior a la de inicio');
         if(e.length) errores.push({ fila: f.n, msg: e.join('; ') });
         else validas.push({ fila: f.n, nombre, categoria: cat.id, nit: ieStr(r.nit,40), direccion: ieStr(r.direccion,250), ciudad: ieStr(r.ciudad,100),
                             telefono: ieStr(r.telefono,40), correo: ieStr(r.correo,150), contacto: ieStr(r.contacto,150), requisitos: ieStr(r.requisitos,1500),
-                            cupo: hayCupo ? { programa, jornada, total: cupos } : null });
+                            cupo: hayCupo ? { programa, jornada, total: cupos, horario: ieStr(r.horario,60), dias: ieStr(r.dias,80), ini: ini||null, fin: fin||null, funciones: ieStr(r.funciones,1500) } : null });
       });
-      return { validas, errores, resumen: v=>v.nombre+' · '+nombreCategoria(v.categoria)+(v.cupo?' · '+v.cupo.programa+' / '+v.cupo.jornada+': '+v.cupo.total:'') };
+      return { validas, errores, resumen: v=>v.nombre+(v.direccion?' · '+v.direccion:'')+' · '+nombreCategoria(v.categoria)+(v.cupo?' · '+v.cupo.programa+' / '+v.cupo.jornada+': '+v.cupo.total:'') };
     },
     async confirmar(validas, opts){
-      const { data: ex, error: e0 } = await sb.from('empresas_practica').select('id,nombre,nit,categoria');
+      const { data: ex, error: e0 } = await sb.from('empresas_practica').select('id,nombre,nit,categoria,direccion');
       if(e0) throw e0;
-      let lista = ex||[]; let creadas = 0, actualizadas = 0, cupos = 0; const fallos = [];
+      let lista = ex||[]; let creadas = 0, sucursales = 0, actualizadas = 0, cupos = 0; const fallos = [];
+      const nuevasPorNombre = new Set(); // nombres de empresas que ya existían antes de este archivo (para contar «sucursales nuevas» y no «empresas nuevas»)
+      lista.forEach(x=>nuevasPorNombre.add(ieNorm(x.nombre)));
       for(const v of validas){
         try{
-          let emp = (v.nit && lista.find(x=>x.nit && x.nit===v.nit)) || lista.find(x=>ieNorm(x.nombre)===ieNorm(v.nombre));
+          const dirN = ieNorm(v.direccion), nomN = ieNorm(v.nombre);
+          const mismaEmpresa = lista.filter(x=> (v.nit && x.nit && x.nit === v.nit && ieNorm(x.nombre) === nomN) || ieNorm(x.nombre) === nomN);
+          const porNit = v.nit ? lista.filter(x=>x.nit && x.nit === v.nit) : [];
+          let emp = null;
+          if(dirN){
+            // la misma sucursal = misma empresa + misma dirección; si la empresa estaba registrada sin dirección, esa fila toma la dirección
+            emp = mismaEmpresa.find(x=>ieNorm(x.direccion) === dirN) || porNit.find(x=>ieNorm(x.direccion) === dirN && ieNorm(x.nombre) === nomN)
+               || mismaEmpresa.find(x=>!ieNorm(x.direccion)) || null;
+          } else {
+            emp = mismaEmpresa[0] || porNit[0] || null;
+          }
           const datos = { nombre: v.nombre, categoria: v.categoria, nit: v.nit, direccion: v.direccion, ciudad: v.ciudad, telefono: v.telefono, correo: v.correo, contacto: v.contacto, requisitos: v.requisitos };
           if(emp){
-            if(opts.actualizar){
+            const sinDir = !ieNorm(emp.direccion) && dirN;
+            if(opts.actualizar || sinDir){
               const upd = {}; Object.keys(datos).forEach(k=>{ if(datos[k]) upd[k] = datos[k]; });
-              const { error } = await sb.from('empresas_practica').update(upd).eq('id', emp.id);
-              if(error) throw error; actualizadas++;
+              if(!opts.actualizar){ Object.keys(upd).forEach(k=>{ if(k !== 'direccion') delete upd[k]; }); }
+              if(Object.keys(upd).length){
+                const { error } = await sb.from('empresas_practica').update(upd).eq('id', emp.id);
+                if(error) throw error;
+                emp.direccion = upd.direccion || emp.direccion; if(opts.actualizar) actualizadas++;
+              }
             }
           } else {
-            const { data, error } = await sb.from('empresas_practica').insert(datos).select('id,nombre,nit,categoria').single();
-            if(error) throw error; emp = data; lista.push(data); creadas++;
+            const { data, error } = await sb.from('empresas_practica').insert(datos).select('id,nombre,nit,categoria,direccion').single();
+            if(error) throw error; emp = data; lista.push(data);
+            if(nuevasPorNombre.has(nomN)) sucursales++; else { creadas++; nuevasPorNombre.add(nomN); }
           }
           if(v.cupo){
+            const extra = {};
+            if(v.cupo.horario) extra.horario = v.cupo.horario; if(v.cupo.dias) extra.dias = v.cupo.dias;
+            if(v.cupo.ini) extra.fecha_inicio = v.cupo.ini; if(v.cupo.fin) extra.fecha_fin = v.cupo.fin; if(v.cupo.funciones) extra.funciones = v.cupo.funciones;
             const { data: c } = await sb.from('cupos_empresa').select('id,cupos_ocupados').eq('empresa_id', emp.id).eq('programa', v.cupo.programa).eq('jornada', v.cupo.jornada).maybeSingle();
             if(c){
               if(v.cupo.total < c.cupos_ocupados) throw new Error('ya hay '+c.cupos_ocupados+' cupos ocupados; no se puede dejar en '+v.cupo.total);
-              const { error } = await sb.from('cupos_empresa').update({ cupos_total: v.cupo.total }).eq('id', c.id); if(error) throw error;
+              const { error } = await sb.from('cupos_empresa').update(Object.assign({ cupos_total: v.cupo.total }, extra)).eq('id', c.id); if(error) throw error;
             } else {
-              const { error } = await sb.from('cupos_empresa').insert({ empresa_id: emp.id, programa: v.cupo.programa, jornada: v.cupo.jornada, cupos_total: v.cupo.total }); if(error) throw error;
+              const { error } = await sb.from('cupos_empresa').insert(Object.assign({ empresa_id: emp.id, programa: v.cupo.programa, jornada: v.cupo.jornada, cupos_total: v.cupo.total }, extra)); if(error) throw error;
             }
             cupos++;
           }
         }catch(e){ fallos.push('Fila '+v.fila+' ('+v.nombre+'): '+(e.message||e)); }
       }
-      return { texto: creadas+' empresa(s) creada(s), '+actualizadas+' actualizada(s), '+cupos+' registro(s) de cupos.', fallos, extra: '' };
+      return { texto: creadas+' empresa(s) nueva(s), '+sucursales+' sucursal(es) adicional(es), '+actualizadas+' actualizada(s), '+cupos+' registro(s) de cupos.', fallos, extra: 'Las empresas y cupos que ya estaban cargados NO se borran: este archivo solo agrega o actualiza.' };
     }
   },
 
