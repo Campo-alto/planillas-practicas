@@ -75,13 +75,14 @@ async function egEditar(doc){
   let jors = [];
   try{ const r = await sb.rpc('jornadas_activas'); if(!r.error && Array.isArray(r.data)) jors = r.data.slice(); }catch(_){}
   if(data.jornada_solicitada && !jors.some(j=>String(j).toLowerCase() === String(data.jornada_solicitada).toLowerCase())) jors.unshift(data.jornada_solicitada);
+  if(data.programa && !progs.some(p=>String(p).trim().toLowerCase() === String(data.programa).trim().toLowerCase())) progs.unshift(data.programa);
   if(data.modalidad && !mods.includes(data.modalidad)) mods.unshift(data.modalidad);
   const prev = document.getElementById('egModal'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id = 'egModal'; m.className = 'cor-modal';
   const campo = ([k, et])=> k === 'jornada_solicitada' && jors.length
     ? `<div class="field"><label>${et}</label><select id="eg-${k}"><option value="">Sin jornada</option>${jors.map(j=>`<option value="${esc(j)}"${String(j).toLowerCase() === String(data[k] || '').toLowerCase() ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select></div>`
     : k === 'programa'
-    ? `<div class="field"><label>${et}</label><input id="eg-${k}" list="eg-progs" maxlength="200" value="${esc(data[k] || '')}"><datalist id="eg-progs">${progs.map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>`
+    ? `<div class="field"><label>${et}</label><select id="eg-${k}"><option value="">Sin programa</option>${progs.map(p=>`<option value="${esc(p)}"${String(p).toLowerCase() === String(data[k] || '').trim().toLowerCase() ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>`
     : `<div class="field"><label>${et}</label><input id="eg-${k}" maxlength="${k === 'correo' ? 120 : 80}" value="${esc(data[k] || '')}"></div>`;
   m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:640px;">
     <h3 style="margin:0 0 4px;">Modificar estudiante</h3>
