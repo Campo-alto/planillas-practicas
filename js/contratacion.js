@@ -944,3 +944,53 @@ function caObsEnter(ev, el){
   el.selectionStart = el.selectionEnd = a + 3;
   caObsAuto(el);
 }
+
+/* ---------- La empresa corrige y reenvía una solicitud RECHAZADA (etapa 119) ----------
+   Requiere oferta-corregir-etapa119.sql. Solo aparece en solicitudes con estado «rechazada». La misma solicitud vuelve a «pendiente». */
+(function(){
+  const _pintar = caPintarOfertas;
+  caPintarOfertas = async function(){
+    await _pintar.apply(this, arguments);
+    try{
+      const of = (caEmp && caEmp.ofertas) || [], filas = document.querySelectorAll('#caEmpBody table.cupos-table tbody tr');
+      of.forEach((o, i)=>{
+        if(o.estado !== 'rechazada' || !filas[i]) return;
+        const td = filas[i].lastElementChild; if(!td) return;
+        td.insertAdjacentHTML('beforeend', '<div style="margin-top:6px;"><button type="button" class="primary cp-del" onclick="caCorregirOferta(\'' + o.id + '\')">✏ Corregir y reenviar</button></div>');
+      });
+    }catch(_){}
+  };
+  window.caCorregirOferta = async function(id){
+    const o = ((caEmp && caEmp.ofertas) || []).find(x=>x.id === id); if(!o) return;
+    await loadProgramas();
+    const progs = (programasCache || []).map(p=>p.nombre); if(o.programa && !progs.includes(o.programa)) progs.unshift(o.programa);
+    const dias = String(o.dias || (o.jornada || '').split(' · ')[0] || '').split(',').map(s=>s.trim());
+    const nota = String(o.jornada || '').split(' · ').slice(2).join(' · ');
+    const prev = document.getElementById('caCorrModal'); if(prev) prev.remove();
+    const m = document.createElement('div'); m.id = 'caCorrModal'; m.className = 'cor-modal';
+    m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:720px;max-height:92vh;overflow:auto;">
+      <h3 style="margin:0 0 6px;">✏ Corregir solicitud</h3>
+      <div class="note-box" style="background:#FBEAE7;border-color:#F0C4BD;color:#8F2A20;margin-bottom:10px;"><b>Motivo del rechazo:</b> ${esc(o.observacion || 'La institución no indicó un motivo.')}</div>
+      <div class="field-row"><div class="field"><label>Cargo *</label><input id="coCargo" maxlength="120" value="${escapeAttr(o.cargo || '')}"></div>
+        <div class="field"><label>Programa de formación *</label><select id="coProg">${progs.map(p=>`<option value="${escapeAttr(p)}"${p === o.programa ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div></div>
+      <div class="field-row"><div class="field" style="max-width:110px"><label>Cupos *</label><input id="coCupos" type="number" min="1" max="200" value="${Number(o.cupos) || 1}"></div>
+        <div class="field"><label>Ciudad</label><input id="coCiudad" maxlength="80" value="${escapeAttr(o.ciudad || '')}"></div></div>
+      <div class="field"><label>Días de la jornada *</label><div class="ca-dias">${CA_DIAS.map(d=>`<label class="ca-dia"><input type="checkbox" class="coDia" value="${d}"${dias.includes(d) ? ' checked' : ''}><span>${d}</span></label>`).join('')}</div></div>
+      <div class="field-row"><div class="field" style="max-width:170px"><label>Hora de inicio *</label><input id="coHi" type="time" value="${escapeAttr(o.hora_inicio || '08:00')}"></div>
+        <div class="field" style="max-width:170px"><label>Hora de fin *</label><input id="coHf" type="time" value="${escapeAttr(o.hora_fin || '17:00')}"></div>
+        <div class="field"><label>Nota del horario (opcional)</label><input id="coNota" maxlength="80" value="${escapeAttr(nota)}"></div></div>
+      <div class="field"><label>Funciones que desempeñará el aprendiz * (corrígelas según el motivo del rechazo)</label><textarea id="coFunc" rows="5" maxlength="2000">${esc(o.funciones || '')}</textarea></div>
+      <div id="coMsg" style="margin:6px 0;font-size:13px;"></div>
+      <div class="actions-row" style="justify-content:flex-end;"><button class="ghost" type="button" id="coX">Cancelar</button><button class="primary" type="button" id="coOk">Reenviar a la institución</button></div></div>`;
+    document.body.appendChild(m);
+    document.getElementById('coX').onclick = ()=>m.remove();
+    document.getElementById('coOk').onclick = async ()=>{
+      const b = document.getElementById('coOk'); b.disabled = true;
+      try{
+        await caRpc('ca_emp_corregir_oferta', { p_token: state.token, p_oferta: id, p_cargo: val('coCargo'), p_programa: document.getElementById('coProg').value, p_funciones: val('coFunc'), p_cupos: parseInt(val('coCupos'), 10),
+          p_dias: [...document.querySelectorAll('.coDia:checked')].map(x=>x.value).join(','), p_hora_ini: val('coHi'), p_hora_fin: val('coHf'), p_nota: val('coNota'), p_ciudad: val('coCiudad') });
+        m.remove(); toast('Solicitud corregida y reenviada: queda pendiente de revisión'); caAbrirPanel();
+      }catch(e){ b.disabled = false; caMsg('coMsg', e.message + (/does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste oferta-corregir-etapa119.sql?)' : '')); }
+    };
+  };
+})();
