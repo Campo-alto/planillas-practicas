@@ -1,14 +1,14 @@
 /* ===== SEGUIMIENTO DE ESTUDIANTES + OBSERVACIONES (rol «Servicio al estudiante») =====
    Requiere seguimiento-estudiantes-etapa120.sql. Solo lectura de la tabla; las observaciones se escriben con permiso aparte.
    Va en js/ y se carga en administrador.html después de informes.js. La base de datos valida los permisos aunque alguien llame la función a mano. */
-let sgmRows = [], sgmSel = { texto: '', modalidad: '', programa: '', estado: '', alerta: '', obs: '' }, sgmPerm = { escribir: false };
+let sgmRows = [], sgmSel = { texto: '', modalidad: '', programa: '', sede: '', estado: '', alerta: '', obs: '' }, sgmPerm = { escribir: false };
 const SGM_COLS = [['documento','Documento'],['nombre','Estudiante'],['correo','Correo'],['telefono','Teléfono'],['programa','Programa'],['area','Área'],['sede','Sede'],['semestre','Semestre'],
   ['periodo','Periodo'],['modalidad','Modalidad'],['jornada_solicitada','Jornada solicitada'],['rotacion','Rotación'],['inscripcion','Inscripción'],['pagos','Pagos verificados'],
   ['contrato_firmado','Contrato firmado'],['solicitud_estado','Solicitud de práctica'],['novedad','Novedad pendiente'],['solicitud_fecha','Fecha solicitud'],['empresa','Empresa / sitio'],
   ['tipo_empresa','Origen'],['jornada_empresa','Horario'],['estado_practica','Estado de la práctica'],['practica_inicio','Inicio de la práctica'],['practica_fin','Fin de la práctica'],['fechas_fuente','Fuente de las fechas'],['supervisor','Supervisor'],['proxima_visita','Próxima visita'],['proxima_visita_hora','Hora'],
   ['visitas_programadas','Visitas programadas'],['notas_calificadas','Notas calificadas'],['notas_subidas','Notas subidas'],['notas_estado','Entrega de notas'],['promedio','Promedio'],
   ['alertas','Alertas'],['obs_abiertas','Obs. abiertas'],['obs_total','Obs. total'],['obs_ultima','Última observación'],['obs_autor','Registrada por'],['obs_fecha','Fecha obs.']];
-const SGM_VISTA = ['documento','nombre','programa','modalidad','solicitud_estado','empresa','practica_inicio','practica_fin','supervisor','proxima_visita','notas_estado','alertas','obs_abiertas'];
+const SGM_VISTA = ['documento','nombre','programa','sede','modalidad','solicitud_estado','empresa','practica_inicio','practica_fin','supervisor','proxima_visita','notas_estado','alertas','obs_abiertas'];
 const sgmE = s=>String(s == null ? '' : s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SGM_TIPOS = { llamada:'📞 Llamada', correo:'✉ Correo', academica:'🎓 Académica', pago:'💳 Pago', visita:'🧭 Visita', otro:'📝 Otro' };
 
@@ -25,7 +25,7 @@ async function abrirSeguimiento(){
 }
 function sgmFiltradas(){
   const q = sgmSel.texto.toLowerCase().trim();
-  return sgmRows.filter(r=>(!sgmSel.modalidad || r.modalidad === sgmSel.modalidad) && (!sgmSel.programa || r.programa === sgmSel.programa) && (!sgmSel.estado || r.estado_practica === sgmSel.estado)
+  return sgmRows.filter(r=>(!sgmSel.modalidad || r.modalidad === sgmSel.modalidad) && (!sgmSel.programa || r.programa === sgmSel.programa) && (!sgmSel.sede || (r.sede || '') === sgmSel.sede) && (!sgmSel.estado || r.estado_practica === sgmSel.estado)
     && (!sgmSel.alerta || (sgmSel.alerta === 'si' ? !!r.alertas : !r.alertas)) && (!sgmSel.obs || (sgmSel.obs === 'abiertas' ? r.obs_abiertas > 0 : r.obs_total === 0))
     && (!q || SGM_COLS.some(c=>String(r[c[0]] == null ? '' : r[c[0]]).toLowerCase().includes(q))));
 }
@@ -41,6 +41,7 @@ function sgmDibujar(){
     '<div class="field" style="min-width:200px;"><label>Buscar</label><input id="sgmQ" value="' + sgmE(sgmSel.texto) + '" placeholder="Nombre, documento, empresa…"></div>' +
     '<div class="field"><label>Modalidad</label><select id="sgmMod">' + sgmOpts('modalidad', sgmSel.modalidad) + '</select></div>' +
     '<div class="field"><label>Programa</label><select id="sgmProg">' + sgmOpts('programa', sgmSel.programa) + '</select></div>' +
+    '<div class="field"><label>Sede</label><select id="sgmSede">' + sgmOpts('sede', sgmSel.sede) + '</select></div>' +
     '<div class="field"><label>Práctica</label><select id="sgmEst">' + sgmOpts('estado_practica', sgmSel.estado) + '</select></div>' +
     '<div class="field"><label>Alertas</label><select id="sgmAl"><option value="">Todos</option><option value="si"' + (sgmSel.alerta === 'si' ? ' selected' : '') + '>Con alertas</option><option value="no"' + (sgmSel.alerta === 'no' ? ' selected' : '') + '>Sin alertas</option></select></div>' +
     '<div class="field"><label>Observaciones</label><select id="sgmObs"><option value="">Todos</option><option value="abiertas"' + (sgmSel.obs === 'abiertas' ? ' selected' : '') + '>Con abiertas</option><option value="ninguna"' + (sgmSel.obs === 'ninguna' ? ' selected' : '') + '>Sin observaciones</option></select></div>' +
@@ -58,7 +59,7 @@ function sgmDibujar(){
     '</tbody></table></div>' + (f.length > 500 ? '<p class="helptext">Se muestran los primeros 500: afina los filtros o descarga el Excel completo.</p>' : '');
   const q = document.getElementById('sgmQ'); let t;
   q.oninput = ()=>{ clearTimeout(t); t = setTimeout(()=>{ sgmSel.texto = q.value; sgmDibujar(); const n = document.getElementById('sgmQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
-  [['sgmMod','modalidad'],['sgmProg','programa'],['sgmEst','estado'],['sgmAl','alerta'],['sgmObs','obs']].forEach(([id, k])=>{ document.getElementById(id).onchange = function(){ sgmSel[k] = this.value; sgmDibujar(); }; });
+  [['sgmMod','modalidad'],['sgmProg','programa'],['sgmSede','sede'],['sgmEst','estado'],['sgmAl','alerta'],['sgmObs','obs']].forEach(([id, k])=>{ document.getElementById(id).onchange = function(){ sgmSel[k] = this.value; sgmDibujar(); }; });
 }
 function sgmExcel(){
   if(typeof XLSX === 'undefined'){ toast('No cargó la librería de Excel (revisa tu conexión).', true); return; }
