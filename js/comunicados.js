@@ -78,11 +78,11 @@ function cmuDibujar(){
       '<h3 style="margin:14px 0 6px;">Circulares publicadas</h3>' + (cmuCirc.length ? '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>N.º</th><th>Circular</th><th>Fecha</th><th>Dirigida a</th><th>Leída por</th><th>Estado</th><th></th></tr></thead><tbody>' +
       cmuCirc.map(c=>'<tr><td>' + cmuE(c.numero || '—') + '</td><td><b>' + cmuE(c.titulo) + '</b><br><span class="aud-ref">' + cmuE(c.descripcion || '') + '</span></td><td class="aud-nw">' + cmuFecha(c.fecha) + '</td><td>' + cmuE(cmuAudTexto(c.audiencia)) + '<br><span class="aud-ref">' + c.destinatarios + ' estudiante(s)</span></td>' +
         '<td class="cp-c"><b>' + c.lecturas + '</b> de ' + c.destinatarios + '</td><td>' + (c.vigente ? '<span class="cor-est cor-enviado">Visible</span>' : '<span class="cor-est cor-pendiente">Retirada</span>') + '</td>' +
-        '<td><button class="ghost cp-del" onclick="cmuVerCirc(\'' + cmuE(c.id) + '\',\'' + cmuE(c.titulo).replace(/'/g, '') + '\')">👁 Ver</button> <button class="ghost cp-del" onclick="cmuVigente(\'' + cmuE(c.id) + '\',' + (!c.vigente) + ')">' + (c.vigente ? 'Retirar' : 'Publicar de nuevo') + '</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="helptext">Aún no hay circulares publicadas.</p>');
+        '<td><button class="ghost cp-del" onclick="cmuReporte(\'circular\',\'' + cmuE(c.id) + '\')">📊 Quién la leyó</button> <button class="ghost cp-del" onclick="cmuVerCirc(\'' + cmuE(c.id) + '\',\'' + cmuE(c.titulo).replace(/'/g, '') + '\')">👁 Ver</button> <button class="ghost cp-del" onclick="cmuVigente(\'' + cmuE(c.id) + '\',' + (!c.vigente) + ')">' + (c.vigente ? 'Retirar' : 'Publicar de nuevo') + '</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="helptext">Aún no hay circulares publicadas.</p>');
   }else{
-    h += cmuHist.length ? '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Fecha</th><th>Mensaje</th><th>Dirigido a</th><th>Canales</th><th>Enviado por</th></tr></thead><tbody>' +
+    h += cmuHist.length ? '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Fecha</th><th>Mensaje</th><th>Dirigido a</th><th>Canales</th><th>Enviado por</th><th>Lectura</th></tr></thead><tbody>' +
       cmuHist.map(m=>'<tr><td class="aud-nw">' + new Date(m.creado).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) + '</td><td><b>' + cmuE(m.titulo) + '</b>' + (m.de_circular ? ' <span class="aud-ref">(aviso de circular)</span>' : '') + '<br><span class="aud-ref">' + cmuE(String(m.mensaje).slice(0, 220)) + '</span></td>' +
-        '<td>' + cmuE(cmuAudTexto(m.audiencia)) + '<br><span class="aud-ref">' + m.total + ' estudiante(s)</span></td><td>' + (m.por_perfil ? '🔔 Perfil ' : '') + (m.por_correo ? '✉ Correo (' + m.con_correo + ')' : '') + '</td><td>' + cmuE(m.creado_por || '—') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="helptext">Aún no se han enviado mensajes.</p>';
+        '<td>' + cmuE(cmuAudTexto(m.audiencia)) + '<br><span class="aud-ref">' + m.total + ' estudiante(s)</span></td><td>' + (m.por_perfil ? '🔔 Perfil ' : '') + (m.por_correo ? '✉ Correo (' + m.con_correo + ')' : '') + '</td><td>' + cmuE(m.creado_por || '—') + '</td><td><button class="ghost cp-del" onclick="cmuReporte(\'mensaje\',\'' + cmuE(m.id) + '\')">📊 Ver quién lo leyó</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="helptext">Aún no se han enviado mensajes.</p>';
   }
   el.innerHTML = h;
   if(cmuTab !== 'historial' && document.getElementById('cmuCuenta')) cmuContar();
@@ -121,4 +121,34 @@ async function cmuVigente(id, v){
   if(!v && !confirm('La circular dejará de verse en el perfil de los estudiantes. ¿Retirarla?')) return;
   const { error } = await sb.rpc('admin_circ_vigente', { p_id: id, p_vigente: v }); if(error){ toast(error.message, true); return; }
   toast(v ? 'Circular publicada de nuevo' : 'Circular retirada'); cmuCargarTab();
+}
+
+/* ---------- Reporte de lectura: quién lo vio y quién no ---------- */
+let cmuRep = null, cmuRepFiltro = 'todos';
+async function cmuReporte(tipo, id){
+  const { data, error } = await sb.rpc('admin_com_lecturas', { p_tipo: tipo, p_id: id });
+  if(error){ toast(error.message + ' (¿ejecutaste sedes-lecturas-etapa124.sql?)', true); return; }
+  cmuRep = data; cmuRepFiltro = 'todos'; cmuRepDibujar();
+}
+function cmuRepDibujar(){
+  const d = cmuRep, it = d.items || [], le = it.filter(x=>x.leido).length, no = it.length - le;
+  const prev = document.getElementById('cmuRepModal'); if(prev) prev.remove();
+  const ver = it.filter(x=>cmuRepFiltro === 'todos' || (cmuRepFiltro === 'leyeron' ? x.leido : !x.leido));
+  const solo = d.tipo === 'mensaje' && d.canal === 'correo';
+  const m = document.createElement('div'); m.id = 'cmuRepModal'; m.className = 'cor-modal';
+  m.innerHTML = '<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:860px;max-height:90vh;overflow:auto;"><h3 style="margin:0 0 4px;">📊 ' + cmuE(d.titulo) + '</h3>' +
+    (solo ? '<p class="helptext">Este mensaje se envió solo por correo: la plataforma no puede saber si lo abrieron.</p>' : '<p style="margin:4px 0;">✅ <b>' + le + '</b> lo han visto · ⏳ <b>' + no + '</b> aún no · Total <b>' + it.length + '</b>' + (it.length ? ' (' + Math.round(le * 100 / it.length) + '% de lectura)' : '') + '</p>') +
+    '<div class="actions-row" style="justify-content:flex-start;margin:6px 0;">' + [['todos', 'Todos'], ['leyeron', 'Lo vieron'], ['faltan', 'No lo han visto']].map(f=>'<button class="' + (cmuRepFiltro === f[0] ? 'primary' : 'ghost') + '" onclick="cmuRepFiltro=\'' + f[0] + '\';cmuRepDibujar()">' + f[1] + '</button>').join('') +
+    '<button class="ghost" onclick="cmuRepExcel()">⬇ Excel</button></div>' +
+    '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Documento</th><th>Estudiante</th><th>Programa</th><th>Sede</th><th>Estado</th></tr></thead><tbody>' +
+    (ver.length ? ver.map(x=>'<tr><td>' + cmuE(x.documento) + '</td><td>' + cmuE(x.nombre) + '</td><td>' + cmuE(x.programa) + '</td><td>' + cmuE(x.sede) + '</td><td>' + (solo ? '—' : x.leido ? '<span class="cor-est cor-enviado">✔ Lo vio' + (x.leido_en ? ' · ' + cmuE(new Date(x.leido_en).toLocaleDateString('es-CO')) : '') + '</span>' : '<span class="cor-est cor-pendiente">No lo ha visto</span>') + '</td></tr>').join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Nadie en esta lista.</td></tr>') +
+    '</tbody></table></div><div class="actions-row" style="justify-content:flex-end;margin-top:10px;"><button class="ghost" onclick="document.getElementById(\'cmuRepModal\').remove()">Cerrar</button></div></div>';
+  document.body.appendChild(m);
+}
+function cmuRepExcel(){
+  if(typeof XLSX === 'undefined'){ toast('No se pudo cargar el generador de Excel', true); return; }
+  const it = (cmuRep.items || []).filter(x=>cmuRepFiltro === 'todos' || (cmuRepFiltro === 'leyeron' ? x.leido : !x.leido));
+  const f = [['Documento', 'Estudiante', 'Programa', 'Sede', 'Modalidad', 'Correo', 'Estado', 'Fecha de lectura']].concat(it.map(x=>[x.documento, x.nombre, x.programa, x.sede, x.modalidad, x.correo, x.leido ? 'Lo vio' : 'No lo ha visto', x.leido_en ? new Date(x.leido_en).toLocaleDateString('es-CO') : '']));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(f), 'Lectura');
+  XLSX.writeFile(wb, 'lectura-' + String(cmuRep.titulo).replace(/[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ]+/g, '-').slice(0, 40) + '.xlsx');
 }
