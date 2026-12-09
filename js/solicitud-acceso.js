@@ -88,7 +88,12 @@ async function solCargarCampos(){
     const { data, error } = await sb.rpc('preinscripcion_campos_publico');
     if(!error && Array.isArray(data) && data.length){ solCampos = data; solUsaExtras = true; }     // si la etapa 74 no está ejecutada se usa el formulario básico
   }catch(_){}
-  box.innerHTML = solCampos.map(solCampoHtml).join('');
+  box.innerHTML = solCampos.map(solCampoHtml).join('') + '<div class="field"><label for="sol-sede">Sede *</label><select id="sol-sede"><option value="">Cargando sedes…</option></select><small class="helptext" style="display:block;margin-top:3px;">Elige la sede donde estudias.</small></div>';
+  try{
+    const r = await sb.rpc('sedes_lista'); const l = (!r.error && Array.isArray(r.data)) ? r.data : [];
+    const sel = document.getElementById('sol-sede');
+    if(sel){ if(l.length) sel.innerHTML = '<option value="">Elige tu sede</option>' + l.map(o=>'<option value="' + esc(o) + '">' + esc(o) + '</option>').join(''); else sel.closest('.field').remove(); }   // sin etapa 124: no se pide
+  }catch(_){ const sel = document.getElementById('sol-sede'); if(sel) sel.closest('.field').remove(); }
 }
 async function solEnviar(){
   if(!requireSupabase()) return;
@@ -107,11 +112,12 @@ async function solEnviar(){
     if(c.obligatorio && !v) return err('Completa el campo «' + c.etiqueta + '».');
     if(v) extras[c.clave] = v;
   }
+  if(document.getElementById('sol-sede') && !g('sol-sede')) return err('Elige tu sede.');
   if(!document.getElementById('sol-acepta').checked) return err('Debes aceptar el tratamiento de datos personales.');
   const b = document.getElementById('solEnviar'); b.disabled = true; msg.innerHTML = '<span style="color:var(--muted)">Enviando…</span>';
   const args = {
     p_documento: doc, p_apellidos: g('sol-apellidos'), p_nombres: g('sol-nombres'), p_correo: correo, p_telefono: g('sol-telefono'),
-    p_programa: '', p_sede: '', p_semestre: '', p_modalidad: '', p_periodo: '', p_jornada: '', p_acepta: true, p_web: g('sol-web') };
+    p_programa: '', p_sede: g('sol-sede'), p_semestre: '', p_modalidad: '', p_periodo: '', p_jornada: '', p_acepta: true, p_web: g('sol-web') };
   if(solUsaExtras) args.p_extras = extras;
   const { error } = await sb.rpc('solicitar_acceso_estudiante', args);
   if(error){ b.disabled = false; err(/PGRST202|42883|Could not find/i.test(error.message + ' ' + (error.code || '')) ? 'Esta función aún no está disponible. Avisa a la institución.' : error.message); return; }
