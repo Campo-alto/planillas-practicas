@@ -44,7 +44,7 @@ async function abrirSedes(){
   m.innerHTML = '<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:720px;max-height:88vh;overflow:auto;">' +
     '<h3 style="margin:0 0 4px;">📍 Sedes de los estudiantes</h3><p class="helptext" style="margin:0 0 8px;">Estas son las sedes que aparecen en las listas desplegables. Las variantes como «40sur» o «CAMPOALTO 40 SUR» se convierten solas a «40 SUR».</p>' +
     '<table class="cupos-table"><thead><tr><th>Sede</th><th>Dirección</th><th>Estudiantes</th><th>En la lista</th></tr></thead><tbody>' +
-    cat.map(c=>'<tr><td><b>' + sdzE(c.nombre) + '</b></td><td>' + sdzE(c.direccion || '') + '</td><td class="cp-c">' + c.estudiantes + '</td><td><button class="ghost cp-del" data-n="' + sdzE(c.nombre) + '" data-a="' + (!c.activa) + '" onclick="sdzGuardar(this.dataset.n, this.dataset.a===\'true\')">' + (c.activa ? '✔ Activa · ocultar' : '✖ Oculta · activar') + '</button></td></tr>').join('') + '</tbody></table>' +
+    cat.map(c=>'<tr><td><b>' + sdzE(c.nombre) + '</b></td><td>' + sdzE(c.direccion || '') + '</td><td class="cp-c">' + c.estudiantes + '</td><td><button class="ghost cp-del" data-n="' + sdzE(c.nombre) + '" data-a="' + (!c.activa) + '" onclick="sdzGuardar(this.dataset.n, this.dataset.a===\'true\')">' + (c.activa ? '✔ Activa · ocultar' : '✖ Oculta · activar') + '</button>' + (c.estudiantes === 0 ? ' <button class="ghost cp-del" data-n="' + sdzE(c.nombre) + '" onclick="sdzQuitar(this.dataset.n)">🗑 Quitar</button>' : '') + '</td></tr>').join('') + '</tbody></table>' +
     '<div class="field-row" style="margin-top:8px;"><div class="field"><label>Agregar una sede nueva</label><input id="sdzNueva" maxlength="60" placeholder="Ej. SOACHA"></div><div class="field" style="max-width:140px;"><label>&nbsp;</label><button class="primary" onclick="sdzGuardar(document.getElementById(\'sdzNueva\').value,true)">Agregar</button></div></div>' +
     (fuera.length ? '<h4 style="margin:12px 0 4px;">Estudiantes con una sede que no está en la lista</h4><table class="cupos-table"><thead><tr><th>Escrito actualmente</th><th>Estudiantes</th><th>Pasar a</th></tr></thead><tbody>' +
       fuera.map((f, i)=>'<tr><td>' + (f.sede ? sdzE(f.sede) : '<i>(sin sede)</i>') + '</td><td class="cp-c">' + f.estudiantes + '</td><td><select id="sdzD' + i + '"><option value="">Elige…</option>' + opt + '</select> <button class="primary cp-del" data-o="' + sdzE(f.sede) + '" onclick="sdzUnificar(this.dataset.o,\'sdzD' + i + '\')">Pasar</button></td></tr>').join('') + '</tbody></table>' : '<p class="helptext" style="margin-top:10px;">✅ Todos los estudiantes con sede tienen una sede de la lista.</p>') +
@@ -90,4 +90,10 @@ async function sdzCargarExcel(){
       (data.sede_invalida.length ? '<br>⚠ Sede que no está en la lista: ' + sdzE(data.sede_invalida.join('; ')) : '') + (data.no_encontrados.length ? '<br>⚠ Documentos que no existen: ' + sdzE(data.no_encontrados.join(', ')) : '');
     sdzLista = null;
   }catch(e){ r.innerHTML = '<span style="color:var(--danger)">No se pudo leer el archivo: ' + sdzE(e.message) + '</span>'; }
+}
+
+async function sdzQuitar(n){
+  if(!confirm('¿Quitar la sede «' + n + '» de la lista?')) return;
+  const { error } = await sb.rpc('admin_sedes_eliminar', { p_nombre: n }); if(error){ toast(error.message, true); return; }
+  sdzLista = null; toast('Sede quitada'); abrirSedes();
 }
