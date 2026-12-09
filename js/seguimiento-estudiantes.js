@@ -5,10 +5,10 @@ let sgmRows = [], sgmSel = { texto: '', modalidad: '', programa: '', estado: '',
 const SGM_COLS = [['documento','Documento'],['nombre','Estudiante'],['correo','Correo'],['telefono','Teléfono'],['programa','Programa'],['area','Área'],['sede','Sede'],['semestre','Semestre'],
   ['periodo','Periodo'],['modalidad','Modalidad'],['jornada_solicitada','Jornada solicitada'],['rotacion','Rotación'],['inscripcion','Inscripción'],['pagos','Pagos verificados'],
   ['contrato_firmado','Contrato firmado'],['solicitud_estado','Solicitud de práctica'],['novedad','Novedad pendiente'],['solicitud_fecha','Fecha solicitud'],['empresa','Empresa / sitio'],
-  ['tipo_empresa','Origen'],['jornada_empresa','Horario'],['estado_practica','Estado de la práctica'],['supervisor','Supervisor'],['proxima_visita','Próxima visita'],['proxima_visita_hora','Hora'],
+  ['tipo_empresa','Origen'],['jornada_empresa','Horario'],['estado_practica','Estado de la práctica'],['practica_inicio','Inicio de la práctica'],['practica_fin','Fin de la práctica'],['fechas_fuente','Fuente de las fechas'],['supervisor','Supervisor'],['proxima_visita','Próxima visita'],['proxima_visita_hora','Hora'],
   ['visitas_programadas','Visitas programadas'],['notas_calificadas','Notas calificadas'],['notas_subidas','Notas subidas'],['notas_estado','Entrega de notas'],['promedio','Promedio'],
   ['alertas','Alertas'],['obs_abiertas','Obs. abiertas'],['obs_total','Obs. total'],['obs_ultima','Última observación'],['obs_autor','Registrada por'],['obs_fecha','Fecha obs.']];
-const SGM_VISTA = ['documento','nombre','programa','modalidad','solicitud_estado','empresa','supervisor','proxima_visita','notas_estado','alertas','obs_abiertas'];
+const SGM_VISTA = ['documento','nombre','programa','modalidad','solicitud_estado','empresa','practica_inicio','practica_fin','supervisor','proxima_visita','notas_estado','alertas','obs_abiertas'];
 const sgmE = s=>String(s == null ? '' : s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SGM_TIPOS = { llamada:'📞 Llamada', correo:'✉ Correo', academica:'🎓 Académica', pago:'💳 Pago', visita:'🧭 Visita', otro:'📝 Otro' };
 
