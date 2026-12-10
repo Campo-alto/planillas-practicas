@@ -16,8 +16,9 @@ const sdzRpcLista = { sede: 'sedes_lista', semestre: 'semestres_lista' };
 function sdzNormSem(t){
   const v = String(t == null ? '' : t).trim().replace(/\s+/g, ' ').toUpperCase(); if(!v) return '';
   const m = v.match(/^\D*(\d{1,2})\D*$/); if(m) return String(parseInt(m[1], 10));
-  if(/\b(IV|CUARTO|CUARTA)\b/.test(v)) return '4'; if(/\b(III|TERCER|TERCERO|TERCERA)\b/.test(v)) return '3';
-  if(/\b(II|SEGUNDO|SEGUNDA)\b/.test(v)) return '2'; if(/\b(I|PRIMER|PRIMERO|PRIMERA)\b/.test(v)) return '1';
+  const a = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if(/\b(IV|CUATRO|CUARTO|CUARTA)\b/.test(a)) return '4'; if(/\b(III|TRES|TERCER|TERCERO|TERCERA)\b/.test(a)) return '3';
+  if(/\b(II|DOS|SEGUNDO|SEGUNDA)\b/.test(a)) return '2'; if(/\b(I|UNO|UN|PRIMER|PRIMERO|PRIMERA)\b/.test(a)) return '1';
   return v;
 }
 let sdzListas = {};
