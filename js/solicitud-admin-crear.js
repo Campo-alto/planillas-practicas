@@ -39,6 +39,7 @@ function sacMsg(t, ok){ const m = document.getElementById('sacMsg'); if(m) m.inn
       if(!filas) return;
       el.insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:10px;"><div class="section-bar deep">Subir documentos en nombre del estudiante</div>' +
         '<p class="helptext">Sube el PDF de cada documento que el estudiante entregó por otro medio. Luego apruébalo con ✔ en la tabla de arriba.</p>' +
+        '<div class="actions-row" style="justify-content:flex-start;"><button class="ghost" onclick="sacHeredar()">♻ Traer documentos de solicitudes anteriores</button></div>' +
         '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Documento</th><th>Archivo</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div></div>');
     };
   }
@@ -77,6 +78,7 @@ async function sacElegir(doc){
     (d.modalidad ? '<div class="note-box" style="margin:8px 0;">Este estudiante todavía tiene la modalidad «' + sacE(d.modalidad) + '». Si es una segunda práctica, primero archívala en «Segunda práctica» de su ficha (o usa «Cambios de modalidad»).</div>' : '') +
     '<div class="field"><label>Modalidad solicitada *</label><select id="sacMod"><option value="">Elige…</option>' + (d.modalidades || []).map(n=>'<option value="' + sacE(n) + '">' + sacE(n) + '</option>').join('') + '</select></div>' +
     '<div class="field"><label>Motivo *</label><input id="sacMot" maxlength="300" placeholder="Ej.: Segunda práctica autorizada por coordinación"></div>' +
+    '<div class="field"><label>¿Quién completa los documentos?</label><select id="sacQuien"><option value="est">El estudiante: ya conserva lo que entregó antes y sube solo lo pendiente (se le avisa)</option><option value="adm">El personal: la solicitud queda «En revisión» y los subo yo</option></select></div>' +
     '<label class="lista-chk"><input type="checkbox" id="sacSem"> Caso excepcional: omitir la regla de semestre</label>' +
     '<div class="actions-row"><button class="ghost" onclick="sacCerrar()">Cancelar</button><button class="primary" onclick="sacCrear()">Crear solicitud</button></div></div>';
 }
@@ -84,7 +86,14 @@ async function sacCrear(){
   const m = document.getElementById('sacMod').value, mot = document.getElementById('sacMot').value.trim(), sk = document.getElementById('sacSem').checked;
   if(!m){ sacMsg('Elige la modalidad.'); return; } if(mot.length < 5){ sacMsg('Escribe el motivo (mínimo 5 letras).'); return; }
   sacMsg('Creando…', true);
-  const { data, error } = await sb.rpc('admin_sol_pr_crear', { p_documento: sacDoc, p_modalidad: m, p_motivo: mot, p_saltar_semestre: sk });
+  const { data, error } = await sb.rpc('admin_sol_pr_crear', { p_documento: sacDoc, p_modalidad: m, p_motivo: mot, p_saltar_semestre: sk, p_para_estudiante: document.getElementById('sacQuien').value === 'est' });
   if(error){ sacMsg(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste solicitud-admin-crear-etapa135.sql?)' : '')); return; }
-  sacCerrar(); toast('Solicitud creada: ya está «En revisión».'); spaDetalle(data.id);
+  sacCerrar(); toast('Solicitud creada. Documentos conservados: ' + data.conservados + ' · obligatorios pendientes: ' + data.pendientes + (data.para_estudiante ? ' (el estudiante completará los que faltan)' : ''));
+  spaDetalle(data.id);
+}
+
+async function sacHeredar(){
+  const { data, error } = await sb.rpc('admin_sol_pr_heredar', { p_id: spaDet.solicitud.id });
+  if(error){ toast(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste documentos-heredados-etapa136.sql?)' : ''), true); return; }
+  toast(data.documentos ? data.documentos + ' documento(s) traído(s) de solicitudes anteriores.' : 'No había documentos anteriores para traer.'); spaDetalle(spaDet.solicitud.id);
 }
