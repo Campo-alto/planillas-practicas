@@ -67,5 +67,38 @@ function plvPintar(){
     '<b style="display:block;margin-top:8px;">Qué falta (' + faltan.length + ')</b>' + (faltan.length ? '<ul style="margin:4px 0 0 18px;columns:2;font-size:13px;">' + faltan.map(x=>'<li>' + plvE(x) + '</li>').join('') + '</ul>' : '<p class="helptext">✅ Nada pendiente en la planilla.</p>') +
     (faltanV.length ? '<b style="display:block;margin-top:8px;">Pendiente en visitas (' + faltanV.length + ')</b><ul style="margin:4px 0 0 18px;columns:2;font-size:13px;">' + faltanV.map(x=>'<li>' + plvE(x) + '</li>').join('') + '</ul>' : '') + '</div>' +
     '<h4 style="margin:10px 0 4px;">Datos del estudiante</h4>' + datosHtml + '<h4 style="margin:12px 0 4px;">Meses y calificaciones</h4>' + meses + visHtml +
-    '<div class="actions-row" style="justify-content:flex-end;"><button class="ghost" onclick="window.print()">🖨 Imprimir esta vista</button></div>';
+    '<div class="actions-row" style="justify-content:flex-end;gap:8px;"><button class="primary" onclick="plvComoEmpresa(0)">🏢 Ver como la empresa</button><button class="ghost" onclick="window.print()">🖨 Imprimir esta vista</button></div>';
+}
+
+/* ---------- Ver como la empresa (solo lectura) ---------- */
+let plvEmp = null;
+async function plvComoEmpresa(mes){
+  if(!plvEmp || plvEmp.doc !== plvDatos.estudiante.documento){
+    const { data, error } = await sb.rpc('admin_empresa_vista', { p_documento: plvDatos.estudiante.documento });
+    if(error){ toast(error.message + ' (¿ejecutaste empresa-vista-etapa130.sql?)', true); return; }
+    plvEmp = { doc: plvDatos.estudiante.documento, data };
+  }
+  const d = plvDatos, x = plvEmp.data, e = d.estudiante, i = Math.min(mes || 0, d.meses.length - 1), m = d.meses[i] || {};
+  const crit = (typeof CRITERIOS_PDF !== 'undefined') ? CRITERIOS_PDF : {};
+  const pills = d.meses.map((mm, k)=>{ const n = PLV_COMP.filter(c=>(d.competencias[c[0]] || [])[k] != null).length; const icon = mm.bloqueado ? '🔒' : n === 4 ? '✅' : n > 0 ? '◐' : '○';
+    return '<button class="' + (k === i ? 'primary' : 'ghost') + '" style="margin:2px;" onclick="plvComoEmpresa(' + k + ')">' + (d.num_meses === 1 ? 'Nota' : 'Mes ' + mm.n) + ' ' + icon + ' <span class="aud-ref">' + n + '/4</span></button>'; }).join('');
+  const calif = PLV_COMP.map(c=>{
+    const v = (d.competencias[c[0]] || [])[i], niv = (crit[c[0]] || {}).niveles || {};
+    return '<div style="border:1px solid #ddd;border-radius:10px;padding:8px 12px;margin:8px 0;"><b>' + (crit[c[0]] ? plvE(crit[c[0]].titulo) : plvE(c[1])) + '</b>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">' + [5, 4, 3, 2, 1].map(n=>'<span style="padding:3px 10px;border-radius:14px;font-size:12.5px;border:1px solid ' + (v === n ? '#0f766e' : '#ccc') + ';background:' + (v === n ? '#0f766e' : '#fff') + ';color:' + (v === n ? '#fff' : '#555') + ';">' + n + ' · ' + PLV_NIVEL[n] + '</span>').join('') + '</div>' +
+      (v != null ? '<div style="font-size:12.5px;color:#444;">' + plvE(niv[v] || '') + '</div>' : '<span style="color:#dc2626;font-weight:700;background:#fee2e2;padding:1px 7px;border-radius:6px;">La empresa aún no ha calificado esta competencia</span>') + '</div>'; }).join('');
+  const asig = (x.asignaciones || []).map(a=>'<tr><td>' + plvE(a.empresa) + '<br><span class="aud-ref">NIT ' + plvE(a.nit || '—') + '</span></td><td>' + plvE(a.contacto || '—') + '<br><span class="aud-ref">' + plvE(a.correo || '') + '</span></td><td>' + plvE(a.programa) + ' · ' + plvE(a.jornada) + '</td><td>' + (a.estado === 'activa' ? '✔ Activa' : 'Liberada') + '</td><td class="aud-nw">' + plvFecha(a.desde) + (a.hasta ? ' → ' + plvFecha(a.hasta) : '') + '</td></tr>').join('');
+  const mov = (x.movimientos || []).map(r=>'<tr><td class="aud-nw">' + plvE(String(r.fecha || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + plvE(r.usuario) + ' <span class="aud-ref">(' + plvE(r.rol) + ')</span></td><td>' + plvE(r.actividad) + '</td><td>' + plvE(r.objeto) + '</td></tr>').join('');
+  const prev = document.getElementById('plvEmpModal'); if(prev) prev.remove();
+  const mo = document.createElement('div'); mo.id = 'plvEmpModal'; mo.className = 'cor-modal';
+  mo.innerHTML = '<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:980px;max-height:92vh;overflow:auto;"><h3 style="margin:0;">🏢 Así lo ve la empresa · ' + plvE(e.nombre) + '</h3>' +
+    '<div class="note-box" style="margin:6px 0;">🔒 Vista de solo lectura: no se puede calificar ni firmar desde aquí.</div>' +
+    '<b>Empresa(s) con este estudiante</b>' + (asig ? '<table class="cupos-table"><thead><tr><th>Empresa</th><th>Contacto</th><th>Cupo</th><th>Estado</th><th>Fechas</th></tr></thead><tbody>' + asig + '</tbody></table>' : '<p class="helptext">Sin empresa asignada en cupos. (Si es contrato de aprendizaje, la empresa se ve en ese módulo.)</p>') +
+    '<div style="margin:10px 0 2px;">' + pills + '</div>' +
+    '<table class="resumen-table"><tbody><tr><th>Sitio de prácticas</th><td>' + plvOk(m.sitio) + '</td><th>Inicio</th><td>' + plvOk(m.inicio, plvFecha(m.inicio)) + '</td><th>Final</th><td>' + plvOk(m.fin, plvFecha(m.fin)) + '</td></tr>' +
+    '<tr><th>Firma empresa</th><td>' + plvFirma(m.firma_empresa) + '</td><th>Firma estudiante</th><td>' + plvFirma(m.firma_estudiante) + '</td><th>Estado</th><td>' + (m.bloqueado ? '🔒 Bloqueado' : 'Editable por la empresa') + '</td></tr></tbody></table>' + calif +
+    '<b>Lo que han hecho empresas y supervisores sobre este estudiante</b>' + (mov ? '<div class="cupos-wrap" style="max-height:260px;overflow:auto;"><table class="cupos-table"><thead><tr><th>Fecha y hora</th><th>Quién</th><th>Qué hizo</th><th>Sobre qué</th></tr></thead><tbody>' + mov + '</tbody></table></div>' :
+      '<p style="color:#dc2626;font-weight:600;">Ninguna empresa ni supervisor ha registrado movimientos sobre este estudiante.</p>') +
+    '<div class="actions-row" style="justify-content:flex-end;margin-top:10px;"><button class="ghost" onclick="document.getElementById(\'plvEmpModal\').remove()">Cerrar</button></div></div>';
+  document.body.appendChild(mo);
 }
