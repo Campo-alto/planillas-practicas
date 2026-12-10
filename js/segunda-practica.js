@@ -34,7 +34,7 @@ async function segFichaPintar(){
   }else{
     cuerpo = '<p class="helptext" style="margin:6px 0;text-align:justify;">Caso <b>excepcional</b>: si el estudiante debe hacer una <b>segunda práctica en otra modalidad</b>, autorízala aquí. La práctica actual (<b>' + segE(d.modalidad) + '</b>) se <b>archiva completa</b> (planilla, notas y firmas no se pierden), se libera su cupo y el estudiante podrá hacer una nueva solicitud, que pasa por la revisión de documentos de siempre. Solo el Administrador puede hacerlo.</p>' +
       (d.suspendida ? '<p class="helptext" style="color:var(--danger);">Está suspendida: levanta la suspensión primero.</p>' :
-       d.solicitud_abierta ? '<p class="helptext" style="color:var(--danger);">Tiene una solicitud de práctica abierta: resuélvela primero.</p>' :
+       (d.solicitud_abierta ? '<p class="helptext" style="color:#92400e;">ℹ Tiene una solicitud de práctica abierta: al autorizar, se cierra sola como rechazada (no se borran sus documentos).</p>' : '') +
        '<button class="ghost" onclick="segAbrir()">➕ Autorizar segunda práctica</button>');
   }
   w.innerHTML = '<div class="card" style="margin:10px 0;"><b>➕ Segunda práctica (caso excepcional)</b>' + cuerpo + hist + '</div>';
@@ -43,6 +43,7 @@ function segAbrir(){
   if(!state || !state.documento || !segEst) return;
   const fin = !!segEst.finalizada;
   segModal('<h3 style="margin:0 0 4px;">Autorizar segunda práctica</h3>' +
+    (segEst.solicitud_abierta ? '<p class="helptext" style="margin:0 0 8px;color:#92400e;">ℹ Su solicitud de práctica abierta se cerrará sola como rechazada.</p>' : '') +
     '<p class="helptext" style="margin:0 0 10px;">Se archivará la práctica actual (<b>' + segE(segEst.modalidad) + '</b>) y el estudiante quedará sin modalidad para hacer su nueva solicitud. Se le avisará por correo y notificación. <b>No se borra nada.</b></p>' +
     '<div class="field"><label>Motivo de la autorización *</label><input id="seg-mot" maxlength="400" placeholder="Ej.: Doble titulación autorizada por coordinación"></div>' +
     (fin ? '<p class="helptext">✔ La primera práctica está finalizada.</p>' :
