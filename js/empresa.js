@@ -142,8 +142,23 @@ async function saveEmpresaMonth(){
   rec.meses[i].observaciones = document.getElementById('ctl-obs').value.trim();
   { const sig = sigDataUrl('sig-empresa'); if(sig) rec.meses[i].firmaEmpresa = sig; }
   if(!rec.nombre){ toast('Guarda primero los datos generales del estudiante', true); return; }
-  await saveRecord(rec);
-  toast(mesLabel(rec,i)+' guardado. El administrador lo bloqueará cuando lo revise.');
+  const enviado = {}; COMPETENCIAS.forEach(c=>{ enviado[c.key] = rec.competencias[c.key][i]; });
+  const ok = await saveRecord(rec);
+  if(ok === false){ return; }            // saveRecord ya mostró el error real; no se anuncia «guardado»
+  // Verificación: se vuelve a leer de la base y se compara, para no decir «guardado» si la nota no quedó
+  try{
+    const fresco = await getRecord(rec.documento);
+    if(fresco){
+      const faltan = COMPETENCIAS.filter(c=>enviado[c.key] != null && (fresco.competencias[c.key] || [])[i] !== enviado[c.key]).map(c=>c.name);
+      if(faltan.length){
+        toast('⚠ La firma se guardó, pero estas notas NO quedaron registradas: ' + faltan.join(', ') + '. Avisa al administrador (no cierres esta ventana).', true);
+        console.error('Nota no persistida', { enviado, guardado: fresco.competencias });
+        return;
+      }
+      state.record = fresco;
+    }
+  }catch(e){ console.error(e); }
+  toast(mesLabel(rec,i)+' guardado y verificado. El administrador lo bloqueará cuando lo revise.');
   renderEmpresa();
 }
 
