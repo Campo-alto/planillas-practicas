@@ -149,7 +149,9 @@ async function saveRecord(rec){
       await savePart('revision_funciones', rec.revisionFunciones, rec.documento);
       await savePart('datos_supervision', rec.datosSupervision, rec.documento);
     }
+    return true;
   }catch(e){
     console.error(e); toast('Error guardando: ' + (e.message || 'revisa la consola'), true);
+    return false;
   }
 }
