@@ -68,7 +68,8 @@
         { icono:'📅', clase:'administrador', paso:3, etapa:'Fechas y firmas del sistema', titulo:'Calendario de plazos', mod:'solo_admin', desc:'Define las fechas de apertura y cierre del registro de documentos, la formalización del contrato y las notas.', abrir:()=>abrirPlazosAdmin() },
         { icono:'✍️', clase:'administrador', paso:4, etapa:'Fechas y firmas del sistema', titulo:'Firma de la carta de fechas', mod:'solo_admin', desc:'Cambia el nombre, cargo, teléfono y correo que firman la carta de fechas.', abrir:()=>abrirFirmaCarta() },
         { icono:'🟢', clase:'administrador', paso:5, etapa:'Vigilancia y control', titulo:'Quién está en línea', mod:'solo_admin', desc:'Mira en tiempo real quién tiene la plataforma abierta: personal, estudiantes, empresas, supervisores y profesores.', abrir:()=>abrirEnLinea() },
-        { icono:'🛡', clase:'administrador', paso:6, etapa:'Vigilancia y control', titulo:'Auditoría del sistema', mod:'solo_admin', desc:'Mira quién creó, cambió, eliminó o ingresó información: fecha, hora, usuario y actividad.', abrir:()=>abrirAuditoria() }
+        { icono:'🛡', clase:'administrador', paso:6, etapa:'Vigilancia y control', titulo:'Auditoría del sistema', mod:'solo_admin', desc:'Mira quién creó, cambió, eliminó o ingresó información: fecha, hora, usuario y actividad.', abrir:()=>abrirAuditoria() },
+        { icono:'🗓', clase:'administrador', paso:6, etapa:'Vigilancia y control', titulo:'Actividad del personal por día', mod:'solo_admin', desc:'Controla qué hizo cada persona encargada en cada día de trabajo: hora de la primera y última acción, ingresos, cuántas veces creó, modificó o eliminó, y quién no tuvo actividad.', abrir:()=>abrirActividadPersonal() }
       ] },
     { id:'informes', icono:'📈', clase:'administrador', titulo:'Informes y reportes',
       desc:'Cruza la información de estudiantes, empresas, cupos, supervisores, formalización y notas, y preséntala como informe en PDF o Excel.',
