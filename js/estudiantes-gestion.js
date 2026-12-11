@@ -65,6 +65,14 @@ async function egEliminar(docs){
 /* ---------- Modificar ---------- */
 const EG_CAMPOS = [['apellidos','Apellidos *'], ['nombres','Nombres *'], ['correo','Correo'], ['telefono','Teléfono'], ['programa','Programa'],
                    ['sede','Sede'], ['semestre','Semestre'], ['periodo_academico','Periodo académico'], ['jornada_solicitada','Jornada']];
+let egCfg = [];
+const EG_COL = { correo:'correo', telefono:'telefono', programa:'programa', sede:'sede', semestre:'semestre', periodo:'periodo_academico', jornada:'jornada_solicitada' };
+function egCampoCfg(c, campo, mods, data){
+  if(c.clave === 'modalidad') return `<div class="field"><label>${esc(c.etiqueta)}</label><select id="eg-modalidad" onchange="egRotOpc()"><option value="">Sin modalidad</option>${mods.map(x=>`<option value="${esc(x)}"${x === data.modalidad ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+  if(EG_COL[c.clave]) return campo([EG_COL[c.clave], esc(c.etiqueta)]);
+  if(c.base) return '';   // nombre, área y funcionario se editan en otra parte
+  return dgCampoEdit(c, 'egx');
+}
 async function egEditar(doc){
   const { data, error } = await sb.from('students').select('documento,nombre,apellidos,nombres,correo,telefono,programa,sede,semestre,periodo_academico,jornada_solicitada,modalidad,rotacion').eq('documento', doc).maybeSingle();
   if(error || !data){ toast(error ? error.message : 'No se encontró al estudiante', true); return; }
@@ -77,6 +85,13 @@ async function egEditar(doc){
   if(data.jornada_solicitada && !jors.some(j=>String(j).toLowerCase() === String(data.jornada_solicitada).toLowerCase())) jors.unshift(data.jornada_solicitada);
   if(data.programa && !progs.some(p=>String(p).trim().toLowerCase() === String(data.programa).trim().toLowerCase())) progs.unshift(data.programa);
   if(data.modalidad && !mods.includes(data.modalidad)) mods.unshift(data.modalidad);
+  // Datos generales configurables (Configurar la práctica): nombres, orden, ocultos y campos propios
+  let cfg = (typeof DG_BASE !== 'undefined' ? DG_BASE : []).slice();
+  try{ const r = await sb.rpc('admin_dg_campos_form'); if(!r.error && Array.isArray(r.data) && r.data.length) cfg = r.data; }catch(_){}
+  let extras = {};
+  try{ const r = await sb.rpc('admin_dg_valores', { p_documento: doc }); if(!r.error && r.data) extras = r.data; }catch(_){}
+  egCfg = cfg.filter(c=>c.activo !== false);
+  if(typeof DG_VAL !== 'undefined'){ DG_VAL = extras; DG_DOC = doc; }
   const prev = document.getElementById('egModal'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id = 'egModal'; m.className = 'cor-modal';
   const campo = ([k, et])=> k === 'jornada_solicitada' && jors.length
@@ -87,8 +102,7 @@ async function egEditar(doc){
   m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:640px;">
     <h3 style="margin:0 0 4px;">Modificar estudiante</h3>
     <p class="helptext" style="margin:0 0 10px;">Documento <b>${esc(doc)}</b> (el documento no se puede cambiar). La planilla y las notas no se tocan.</p>
-    <div class="field-row">${EG_CAMPOS.map(campo).join('')}
-      <div class="field"><label>Modalidad</label><select id="eg-modalidad" onchange="egRotOpc()"><option value="">Sin modalidad</option>${mods.map(x=>`<option value="${esc(x)}"${x === data.modalidad ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field-row">${campo(['apellidos','Apellidos *'])}${campo(['nombres','Nombres *'])}${egCfg.map(c=>egCampoCfg(c, campo, mods, data)).join('')}
       <div class="field"><label>N.º de rotación</label><select id="eg-rotacion"></select><div class="aud-ref" id="eg-rot-nota"></div></div></div>
     <div id="egMsg" style="margin-top:8px;font-size:13px;"></div>
     <div class="actions-row" style="justify-content:flex-end;margin-top:12px;"><button class="ghost" onclick="document.getElementById('egModal').remove()">Cancelar</button>
@@ -108,11 +122,16 @@ function egRotOpc(){
 }
 async function egGuardar(doc){
   const v = id => document.getElementById('eg-' + id).value.trim();
-  const datos = {}; EG_CAMPOS.forEach(([k])=>{ datos[k] = v(k); }); datos.modalidad = v('modalidad');
+  const has = id => !!document.getElementById('eg-' + id);
+  const datos = {}; ['apellidos','nombres', ...Object.values(EG_COL)].forEach(k=>{ if(has(k)) datos[k] = v(k); }); if(has('modalidad')) datos.modalidad = v('modalidad');
+  const extras = {}, faltan = [];
+  egCfg.filter(c=>!c.base).forEach(c=>{ const el = document.getElementById('egx-x-' + c.clave); if(!el) return; const t = el.value.trim(); extras[c.clave] = t; if(c.obligatorio && !t) faltan.push(c.etiqueta); });
   const msg = document.getElementById('egMsg');
   if(!datos.apellidos || !datos.nombres){ msg.innerHTML = '<span style="color:var(--danger)">Escribe los apellidos y los nombres.</span>'; return; }
+  if(faltan.length){ msg.innerHTML = '<span style="color:var(--danger)">Falta completar: ' + esc(faltan.join(', ')) + '</span>'; return; }
   const btn = document.getElementById('egGuardar'); btn.disabled = true;
   const { error } = await sb.rpc('admin_estudiante_editar', { p_documento: doc, p_datos: datos });
+  if(!error && Object.keys(extras).length){ const r3 = await sb.rpc('admin_dg_valores_guardar', { p_documento: doc, p_valores: extras }); if(r3.error){ btn.disabled = false; msg.innerHTML = '<span style="color:var(--danger)">Los datos básicos se guardaron, pero los adicionales no: ' + esc(r3.error.message) + '</span>'; renderAdminList(); return; } }
   btn.disabled = false;
   if(error){ msg.innerHTML = '<span style="color:var(--danger)">' + esc(error.message) + '</span>'; return; }
   // Rotación (solo si cambió y la modalidad tiene rotaciones)
@@ -121,7 +140,7 @@ async function egGuardar(doc){
     const r2 = await sb.rpc('admin_rotacion_guardar', { p_documento: doc, p_n: rot });
     if(r2.error){ msg.innerHTML = '<span style="color:var(--danger)">Los datos se guardaron, pero la rotación no: ' + esc(r2.error.message) + (/does not exist|Could not find/i.test(r2.error.message) ? ' (¿ejecutaste rotacion-estudiante-etapa90.sql?)' : '') + '</span>'; renderAdminList(); return; }
   }
-  document.getElementById('egModal').remove(); toast('Datos actualizados'); renderAdminList();
+  document.getElementById('egModal').remove(); if(typeof dgInvalidar === 'function') dgInvalidar(); toast('Datos actualizados'); renderAdminList();
 }
 
 (function(){
