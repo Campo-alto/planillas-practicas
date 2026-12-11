@@ -24,6 +24,15 @@ const INF_T = {
     cols: [['supervisor','Supervisor',22],['correo','Correo',24],['visitas_activas','Activas',8,'n'],['visitas_finalizadas','Finalizadas',9,'n'],['visitas_canceladas','Canceladas',9,'n'],
            ['visitas_total','Total',7,'n'],['estudiantes','Estudiantes',9,'n']],
     def: ['supervisor','visitas_activas','visitas_finalizadas','visitas_canceladas','visitas_total','estudiantes'], filtros: [], agrupar: [] },
+  gestion: { t: 'Gestión empresarial · datos de los estudiantes', rpc: 'admin_inf_gestion', perm: 'inf_gestion',
+    cols: [['tipo_documento','Tipo de documento',9],['documento','Documento',9],['nombres','Nombres',16],['apellidos','Apellidos',16],['fecha_inicio','Inicio de la práctica',9],['fecha_fin','Fin de la práctica',9],
+           ['telefono','Teléfono',9],['correo','Correo',20],['direccion','Dirección de residencia',20],['fecha_nacimiento','Fecha de nacimiento',9],['eps','EPS',12],
+           ['contacto_emergencia','Contacto de emergencia',16],['tel_emergencia','Teléfono del contacto',10],['programa','Programa',18],['sede','Sede',8],['periodo','Periodo',7],
+           ['modalidad','Modalidad',13],['empresa','Empresa',18],['estado_practica','Estado de la práctica',10]],
+    def: ['tipo_documento','documento','nombres','apellidos','fecha_inicio','fecha_fin','telefono','correo','direccion','fecha_nacimiento','eps','contacto_emergencia','tel_emergencia'],
+    filtros: ['programa','sede','periodo','modalidad','empresa','estado_practica','eps','tipo_documento'],
+    agrupar: ['empresa','programa','sede','periodo','modalidad','estado_practica','eps'],
+    fechas: [['vig','Práctica vigente entre (cruza con el rango)','fecha_inicio','fecha_fin'],['ini','Inicio de la práctica','fecha_inicio'],['fin','Fin de la práctica','fecha_fin'],['nac','Fecha de nacimiento','fecha_nacimiento']] },
   datos: { t: 'Aceptación de tratamiento de datos (estudiantes y empresas)', rpc: 'admin_inf_datos_personales',
     cols: [['tipo','Tipo',10],['nombre','Nombre',24],['identificador','Documento / correo',18],['programa','Programa',18],['sede','Sede',8],['modalidad','Modalidad',14],
            ['estado','Estado',9],['fecha','Fecha y hora de aceptación',16],['fuente','Origen de la aceptación',16]],
@@ -36,7 +45,7 @@ const infCol = k => INF_T[infTipo].cols.find(c => c[0] === k);
 const infVal = (r, k) => { const v = r[k]; return (v === null || v === undefined || v === '') ? '' : v; };
 const infTxt = (r, k) => { const v = infVal(r, k); return v === '' ? '' : String(v); };
 
-function infNuevoSel(){ return { cols: INF_T[infTipo].def.slice(), f: Object.assign({}, INF_T[infTipo].fdef || {}), texto: '', grupo: '', orden: '', dir: 'asc', titulo: INF_T[infTipo].t, nota: '', resumen: true, grafico: true, horizontal: true }; }
+function infNuevoSel(){ return { cols: INF_T[infTipo].def.slice(), f: Object.assign({}, INF_T[infTipo].fdef || {}), fd: {}, texto: '', grupo: '', orden: '', dir: 'asc', titulo: INF_T[infTipo].t, nota: '', resumen: true, grafico: true, horizontal: true }; }
 
 function infPrep(rows){
   if(infTipo !== 'estudiantes') return rows;
@@ -70,6 +79,10 @@ async function infCargar(tipo, mantener){
 function infFiltradas(){
   const T = INF_T[infTipo], q = (infSel.texto || '').toLowerCase().trim();
   let rows = infRows.filter(r => T.filtros.every(k => { const v = infSel.f[k]; return !v || (v === '(vacío)' ? infTxt(r, k) === '' : infTxt(r, k) === v); }));
+  if(T.fechas){ const fd = infSel.fd || {}, d10 = v => String(v || '').slice(0, 10);
+    T.fechas.forEach(([id, , c1, c2]) => { const d = fd[id + '_d'] || '', h = fd[id + '_h'] || ''; if(!d && !h) return;
+      if(c2){ rows = rows.filter(r => { const a = d10(r[c1]), b = d10(r[c2]); return a && b && (!h || a <= h) && (!d || b >= d); }); }
+      else { rows = rows.filter(r => { const a = d10(r[c1]); return a && (!d || a >= d) && (!h || a <= h); }); } }); }
   if(q) rows = rows.filter(r => T.cols.some(c => infTxt(r, c[0]).toLowerCase().includes(q)));
   const k = infSel.orden || infSel.grupo;
   if(k){ const num = ['n', 'p'].includes((infCol(k) || [])[3]); const d = infSel.dir === 'desc' ? -1 : 1;
@@ -89,11 +102,14 @@ function infKpis(rows){
   if(infTipo === 'empresas') return [['Registros', n], ['Cupos', infSuma(rows, 'cupos_total')], ['Ocupados', infSuma(rows, 'cupos_ocupados')], ['Libres', infSuma(rows, 'cupos_libres')],
     ['Estudiantes activos', infSuma(rows, 'estudiantes_activos')], ['Retirados', infSuma(rows, 'retirados')]];
   if(infTipo === 'cupos'){ const t = infSuma(rows, 'cupos_total'), o = infSuma(rows, 'cupos_ocupados'); return [['Líneas de cupo', n], ['Cupos', t], ['Ocupados', o], ['Libres', infSuma(rows, 'cupos_libres')], ['Ocupación', (t ? Math.round(100 * o / t) : 0) + '%']]; }
+  if(infTipo === 'gestion') return [['Estudiantes', n], ['Con empresa', c(r => r.empresa)], ['Con fechas de práctica', c(r => r.fecha_inicio && r.fecha_fin)], ['Con EPS', c(r => r.eps)],
+    ['Con contacto de emergencia', c(r => r.contacto_emergencia && r.tel_emergencia)], ['Con dirección', c(r => r.direccion)]];
   if(infTipo === 'datos') return [['Registros', n], ['Estudiantes', c(r => r.tipo === 'Estudiante')], ['Empresas', c(r => r.tipo === 'Empresa')], ['Aceptaron', c(r => r.estado === 'Aceptó')], ['Pendientes', c(r => r.estado === 'Pendiente')]];
   return [['Supervisores', n], ['Visitas activas', infSuma(rows, 'visitas_activas')], ['Finalizadas', infSuma(rows, 'visitas_finalizadas')], ['Canceladas', infSuma(rows, 'visitas_canceladas')], ['Estudiantes', infSuma(rows, 'estudiantes')]];
 }
 function infFiltrosTexto(){
   const T = INF_T[infTipo], out = []; T.filtros.forEach(k => { if(infSel.f[k]) out.push(infCol(k)[1] + ': ' + infSel.f[k]); });
+  if(T.fechas){ const fd = infSel.fd || {}, fm = v => String(v).split('-').reverse().join('/'); T.fechas.forEach(([id, et]) => { const d = fd[id + '_d'], h = fd[id + '_h']; if(d || h) out.push(et + ': ' + (d ? 'desde ' + fm(d) : '') + (d && h ? ' ' : '') + (h ? 'hasta ' + fm(h) : '')); }); }
   if(infSel.texto) out.push('Texto: «' + infSel.texto + '»'); if(infSel.grupo) out.push('Agrupado por ' + infCol(infSel.grupo)[1]);
   return out.length ? out.join(' · ') : 'Sin filtros (todos los registros)';
 }
@@ -114,6 +130,7 @@ function infBorrarPreset(){
   try{ const p = infPresets(); delete p[s.value]; localStorage.setItem('infPresets', JSON.stringify(p)); infDibujar(); }catch(_){}
 }
 function infSet(k, v){ infSel[k] = v; infDibujar(true); }
+function infSetFd(k, v){ infSel.fd = infSel.fd || {}; infSel.fd[k] = v; infDibujar(true); }
 function infSetF(k, v){ infSel.f[k] = v; infDibujar(true); }
 function infToggleCol(k, on){ const a = infSel.cols; const i = a.indexOf(k); if(on && i < 0){ const ord = INF_T[infTipo].cols.map(c => c[0]); a.push(k); a.sort((x, y) => ord.indexOf(x) - ord.indexOf(y)); } if(!on && i >= 0) a.splice(i, 1); infDibujar(true); }
 
@@ -133,13 +150,14 @@ function infDibujar(sinEnfoque){
     <h2 style="margin:12px 0 4px;">Informes y reportes</h2>
     <p class="helptext" style="text-align:justify;">Arma un informe cruzando la información: elige <b>qué informe</b>, aplica <b>filtros</b>, escoge las <b>columnas</b>, <b>agrupa y ordena</b>, ponle título y descárgalo en <b>PDF</b> o <b>Excel</b>. Lo que ves abajo es la vista previa.</p>
     <div class="card"><div class="section-bar deep">1 · ¿Qué informe quieres?</div>
-      <div class="field-row"><div class="field"><label>Tipo de informe</label><select onchange="infCargar(this.value,false)">${Object.keys(INF_T).map(k => '<option value="' + k + '"' + (k === infTipo ? ' selected' : '') + '>' + infE(INF_T[k].t) + '</option>').join('')}</select></div>
+      <div class="field-row"><div class="field"><label>Tipo de informe</label><select onchange="infCargar(this.value,false)">${Object.keys(INF_T).filter(k => !INF_T[k].perm || typeof puede !== 'function' || puede(INF_T[k].perm)).map(k => '<option value="' + k + '"' + (k === infTipo ? ' selected' : '') + '>' + infE(INF_T[k].t) + '</option>').join('')}</select></div>
         <div class="field"><label>Mis informes guardados</label><div style="display:flex;gap:6px;"><select id="infPre" onchange="if(this.value)infAbrirPreset(this.value)"><option value="">— abrir uno guardado —</option>${Object.keys(pre).map(n => '<option>' + infE(n) + '</option>').join('')}</select>
           <button class="ghost" type="button" onclick="infGuardarPreset()">Guardar este</button><button class="ghost" type="button" onclick="infBorrarPreset()">Borrar</button></div></div></div></div>
     <div class="card"><div class="section-bar deep">2 · Filtros</div>
       <div class="field-row">${T.filtros.map(k => '<div class="field"><label>' + infE(infCol(k)[1]) + '</label>' + sel('', k, opts(k), infSel.f[k] || '', "infSetF('" + k + "',this.value)", 'Todos') + '</div>').join('')}
         <div class="field"><label>Buscar texto</label><input value="${infE(infSel.texto)}" onchange="infSet('texto',this.value)" placeholder="nombre, documento, empresa…"></div></div>
-      <button class="ghost" type="button" onclick="infSel.f={};infSel.texto='';infDibujar()">Limpiar filtros</button></div>
+      ${T.fechas ? '<div class="field-row" style="margin-top:6px;">' + T.fechas.map(([id, et]) => '<div class="field" style="min-width:250px;"><label>' + infE(et) + '</label><div style="display:flex;gap:6px;align-items:center;"><span class="aud-ref">desde</span><input type="date" value="' + infE((infSel.fd || {})[id + '_d'] || '') + '" onchange="infSetFd(\'' + id + '_d\',this.value)"><span class="aud-ref">hasta</span><input type="date" value="' + infE((infSel.fd || {})[id + '_h'] || '') + '" onchange="infSetFd(\'' + id + '_h\',this.value)"></div></div>').join('') + '</div>' : ''}
+      <button class="ghost" type="button" onclick="infSel.f={};infSel.fd={};infSel.texto='';infDibujar()">Limpiar filtros</button></div>
     <div class="card"><div class="section-bar deep">3 · Columnas, orden y agrupación</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:10px;">${T.cols.map(c => '<label style="font-size:13px;"><input type="checkbox" ' + (infSel.cols.includes(c[0]) ? 'checked' : '') + ' onchange="infToggleCol(\'' + c[0] + '\',this.checked)"> ' + infE(c[1]) + '</label>').join('')}</div>
       <div class="field-row"><div class="field"><label>Agrupar por</label><select onchange="infSet('grupo',this.value)"><option value="">Sin agrupar</option>${T.agrupar.map(k => '<option value="' + k + '"' + (infSel.grupo === k ? ' selected' : '') + '>' + infE(infCol(k)[1]) + '</option>').join('')}</select></div>
