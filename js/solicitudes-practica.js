@@ -83,7 +83,7 @@ async function spaDetalle(id){
 }
 function spaPintarDetalle(){
   const el = document.getElementById('screen-admin-solprac-det'), d = spaDet; if(!el || !d) return;
-  const s = d.solicitud, e = d.estudiante, rev = s.estado === 'enviada', revDoc = s.estado === 'enviada' || s.estado === 'revision_fin', ver = s.estado === 'revision_fin' && typeof puede === 'function' && puede('est_verif_fin');
+  const s = d.solicitud, e = d.estudiante, rev = s.estado === 'enviada', revDoc = ['enviada', 'revision_fin', 'devuelta'].includes(s.estado), ver = s.estado === 'revision_fin' && typeof puede === 'function' && puede('est_verif_fin');
   const datos = Object.keys(s.datos || {}).map(k=>`<tr><td><b>${esc(SPA_ETQ[k] || k)}</b></td><td>${esc(s.datos[k])}</td></tr>`).join('');
   const docs = d.requisitos.map(r=>{
     const x = r.doc;
