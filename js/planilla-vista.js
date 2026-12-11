@@ -108,14 +108,20 @@ let plvPdfOcupado = false;
 async function plvPdf(){
   if(!plvDatos || !plvDatos.estudiante) return;
   if(plvPdfOcupado) return;
-  if(typeof cvPlanillaPdf !== 'function'){ toast('No cargó el generador de PDF. Recarga la página (Cmd+Shift+R).', true); return; }
+  if(typeof downloadPdf !== 'function' || typeof rowToRecord !== 'function'){ toast('No cargó el generador de PDF. Recarga la página (Cmd+Shift+R).', true); return; }
   plvPdfOcupado = true;
   try{ if(typeof cargarLibs === 'function') await cargarLibs('pdflib'); }catch(_){}
   if(typeof PDFLib === 'undefined'){ plvPdfOcupado = false; toast('No cargó la librería de PDF. Revisa tu conexión y recarga la página.', true); return; }
   const e = plvDatos.estudiante;
   try{
     await spaVisorPdf('Planilla · ' + (e.nombre || e.documento), async ()=>{
-      const bytes = await cvPlanillaPdf(e.documento);
+      // La ficha se pide por una función protegida por permiso (admin_planilla_registro), no directo a la tabla
+      const { data: fila, error: errF } = await sb.rpc('admin_planilla_registro', { p_documento: e.documento });
+      if(errF) return { error: { message: errF.message + ' (¿ejecutaste planilla-pdf-registro-etapa144.sql?)' } };
+      if(!fila) return { error: { message: 'No se encontró la ficha de este estudiante.' } };
+      const previo = state.record; state.record = rowToRecord(fila); let bytes = null;
+      try{ bytes = await new Promise(ok=>{ window._pdfCapturar = ok; Promise.resolve(downloadPdf()).then(()=>{ if(window._pdfCapturar){ window._pdfCapturar = null; ok(null); } }); }); }
+      finally{ state.record = previo; }
       if(!bytes) return { error: { message: 'No se pudo armar la planilla de este estudiante.' } };
       let bin = ''; const u = new Uint8Array(bytes);
       for(let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
