@@ -62,12 +62,12 @@ function plvPintar(){
     '<tr><th>Firma estudiante</th><td>' + plvFirma(s.est_firma) + '</td><th>Firma jefe</th><td>' + plvFirma(s.jefe_firma) + '</td><th>Firma supervisor</th><td>' + plvFirma(s.sup_firma) + '</td></tr></tbody></table></div>';
   const pct = total ? Math.round(hechos * 100 / total) : 0, pctV = totalV ? Math.round(hechosV * 100 / totalV) : 0, col = p=>p === 100 ? '#0f766e' : p >= 50 ? '#d97706' : '#dc2626';
   const barra = (p, t)=>'<div style="margin:4px 0;"><div style="font-size:12.5px;">' + t + ' <b>' + p + '%</b></div><div style="background:#eef2f2;border-radius:6px;height:14px;"><div style="width:' + Math.max(2, p) + '%;background:' + col(p) + ';height:14px;border-radius:6px;"></div></div></div>';
-  document.getElementById('plvPlanilla').innerHTML = '<div class="note-box" style="margin:8px 0;">🔒 <b>Vista de solo lectura.</b> ' + plvE(e.nombre) + ' · ' + plvE(e.modalidad || 'sin modalidad') + ' · ' + plvE(e.sede || 'sin sede') + '</div>' +
+  document.getElementById('plvPlanilla').innerHTML = '<div class="note-box" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>🔒 <b>Vista de solo lectura.</b> ' + plvE(e.nombre) + ' · ' + plvE(e.modalidad || 'sin modalidad') + ' · ' + plvE(e.sede || 'sin sede') + '</span><button class="primary" onclick="plvPdf()">📄 Vista previa en PDF</button></div>' +
     '<div class="card" style="margin:8px 0;">' + barra(pct, 'Planilla (datos, meses, notas y firmas)') + barra(pctV, 'Visitas de supervisión (no todas las modalidades las requieren)') +
     '<b style="display:block;margin-top:8px;">Qué falta (' + faltan.length + ')</b>' + (faltan.length ? '<ul style="margin:4px 0 0 18px;columns:2;font-size:13px;">' + faltan.map(x=>'<li>' + plvE(x) + '</li>').join('') + '</ul>' : '<p class="helptext">✅ Nada pendiente en la planilla.</p>') +
     (faltanV.length ? '<b style="display:block;margin-top:8px;">Pendiente en visitas (' + faltanV.length + ')</b><ul style="margin:4px 0 0 18px;columns:2;font-size:13px;">' + faltanV.map(x=>'<li>' + plvE(x) + '</li>').join('') + '</ul>' : '') + '</div>' +
     '<h4 style="margin:10px 0 4px;">Datos del estudiante</h4>' + datosHtml + '<h4 style="margin:12px 0 4px;">Meses y calificaciones</h4>' + meses + visHtml +
-    '<div class="actions-row" style="justify-content:flex-end;gap:8px;"><button class="primary" onclick="plvComoEmpresa(0)">🏢 Ver como la empresa</button><button class="ghost" onclick="window.print()">🖨 Imprimir esta vista</button></div>';
+    '<div class="actions-row" style="justify-content:flex-end;gap:8px;"><button class="primary" onclick="plvPdf()">📄 Vista previa en PDF</button><button class="primary" onclick="plvComoEmpresa(0)">🏢 Ver como la empresa</button><button class="ghost" onclick="window.print()">🖨 Imprimir esta vista</button></div>';
 }
 
 /* ---------- Ver como la empresa (solo lectura) ---------- */
@@ -101,4 +101,26 @@ async function plvComoEmpresa(mes){
       '<p style="color:#dc2626;font-weight:600;">Ninguna empresa ni supervisor ha registrado movimientos sobre este estudiante.</p>') +
     '<div class="actions-row" style="justify-content:flex-end;margin-top:10px;"><button class="ghost" onclick="document.getElementById(\'plvEmpModal\').remove()">Cerrar</button></div></div>';
   document.body.appendChild(mo);
+}
+
+/* ---------- Vista previa en PDF: la planilla oficial tal como se ve como documento (solo lectura, sin descarga) ---------- */
+let plvPdfOcupado = false;
+async function plvPdf(){
+  if(!plvDatos || !plvDatos.estudiante) return;
+  if(plvPdfOcupado) return;
+  if(typeof cvPlanillaPdf !== 'function'){ toast('No cargó el generador de PDF. Recarga la página (Cmd+Shift+R).', true); return; }
+  plvPdfOcupado = true;
+  try{ if(typeof cargarLibs === 'function') await cargarLibs('pdflib'); }catch(_){}
+  if(typeof PDFLib === 'undefined'){ plvPdfOcupado = false; toast('No cargó la librería de PDF. Revisa tu conexión y recarga la página.', true); return; }
+  const e = plvDatos.estudiante;
+  try{
+    await spaVisorPdf('Planilla · ' + (e.nombre || e.documento), async ()=>{
+      const bytes = await cvPlanillaPdf(e.documento);
+      if(!bytes) return { error: { message: 'No se pudo armar la planilla de este estudiante.' } };
+      let bin = ''; const u = new Uint8Array(bytes);
+      for(let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return { data: { base64: btoa(bin), nombre_archivo: 'Planilla ' + (e.documento || '') } };
+    });
+  }catch(err){ toast(err.message || 'No se pudo generar la vista previa en PDF', true); }
+  finally{ plvPdfOcupado = false; }
 }
