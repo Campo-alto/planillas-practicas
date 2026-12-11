@@ -1,3 +1,4 @@
+function saPuede(m){ return typeof puede !== 'function' || puede(m); }
 /* ============================= SOLICITUDES DE ACCESO (bandeja del encargado) =============================
    Aquí llegan las solicitudes de los estudiantes. Al APROBAR se crea el estudiante (si no existía), se genera una
    contraseña temporal y se le envía por correo su usuario y contraseña. Al RECHAZAR se le avisa con el motivo.
@@ -52,7 +53,7 @@ async function saConsultar(){
         <td><b>${esc(s.apellidos + ' ' + s.nombres)}</b><br><span class="aud-ref">Doc. ${esc(s.documento)}</span>${det ? '<div class="aud-ref">' + esc(det) + '</div>' : ''}${ext ? '<div class="sa-datos">' + ext + '</div>' : ''}${aviso}</td>
         <td>${esc(s.correo)}${s.telefono ? '<br><span class="aud-ref">' + esc(s.telefono) + '</span>' : ''}</td>
         <td>${est}${s.estado !== 'pendiente' ? '<div class="aud-ref">' + esc(s.resuelto_por || '') + ' · ' + f(s.resuelto_en) + (s.motivo ? '<br>Motivo: ' + esc(s.motivo) : '') + '</div>' : ''}</td>
-        <td class="aud-nw">${s.estado === 'pendiente' ? `<button class="primary" style="padding:5px 10px;font-size:12px;" onclick="saAprobar(${i},this)">Aprobar</button> <button class="danger" style="padding:5px 10px;font-size:12px;" onclick="saRechazar(${i},this)">Rechazar</button>` : s.estado === 'rechazada' ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (deshacer rechazo)</button>` : s.estado === 'aprobada' && !s.ya_existe ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (el estudiante fue eliminado)</button>` : ''}</td></tr>`;
+        <td class="aud-nw">${s.estado === 'pendiente' ? ((saPuede('ing_acc_aprobar') ? `<button class="primary" style="padding:5px 10px;font-size:12px;" onclick="saAprobar(${i},this)">Aprobar</button> ` : '') + (saPuede('ing_acc_rechazar') ? `<button class="danger" style="padding:5px 10px;font-size:12px;" onclick="saRechazar(${i},this)">Rechazar</button>` : '')) : s.estado === 'rechazada' ? (!saPuede('ing_acc_rechazar') ? '' : `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (deshacer rechazo)</button>`) : s.estado === 'aprobada' && !s.ya_existe && saPuede('ing_acc_rechazar') ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="saReabrir(${i},this)">↩ Reabrir (el estudiante fue eliminado)</button>` : ''}</td></tr>`;
     }).join('') + '</tbody></table></div>';
 }
 function saTextoAprobado(nombre, usuario, clave){
