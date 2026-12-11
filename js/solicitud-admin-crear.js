@@ -17,7 +17,7 @@ function sacMsg(t, ok){ const m = document.getElementById('sacMsg'); if(m) m.inn
   abrirSolicitudesPractica = async function(){
     const r = await _ab.apply(this, arguments);
     const el = document.getElementById('screen-admin-solprac');
-    if(el && !document.getElementById('sacBtn') && (typeof puede !== 'function' || puede('est_registrados'))){
+    if(el && !document.getElementById('sacBtn') && (typeof puede !== 'function' || puede('ing_sol_crear'))){
       const h = el.querySelector('h2'); if(h) h.insertAdjacentHTML('afterend', '<div class="actions-row" style="justify-content:flex-start;"><button class="primary" id="sacBtn" onclick="sacAbrir()">➕ Crear solicitud para un estudiante</button></div>');
     }
     return r;
@@ -28,7 +28,7 @@ function sacMsg(t, ok){ const m = document.getElementById('sacMsg'); if(m) m.inn
       _pd.apply(this, arguments);
       const el = document.getElementById('screen-admin-solprac-det'), d = spaDet;
       if(!el || !d || !d.solicitud || !['enviada', 'devuelta', 'borrador'].includes(d.solicitud.estado)) return;
-      if(typeof puede === 'function' && !puede('est_registrados')) return;
+      if(typeof puede === 'function' && !puede('ing_sol_crear')) return;
       const filas = (d.requisitos || []).map(r=>{
         const bloqueado = r.doc && r.doc.estado === 'ok';
         return '<tr><td><b>' + sacE(r.nombre) + '</b><div class="aud-ref">' + (r.obligatorio ? 'Obligatorio' : 'Opcional') + ' · máx. ' + sacE(r.max_mb) + ' MB</div></td><td>' +
