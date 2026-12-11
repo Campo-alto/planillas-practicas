@@ -8,6 +8,12 @@ const DG_BASE = [
 let DG_CFG = DG_BASE.slice(), DG_VAL = {}, DG_SIG = '', DG_DOC = '';
 const DG_CONT = { adm: 'admDatosGenerales', est: 'estDatosGenerales', emp: 'empDatosGenerales', sup: 'supDatosGenerales' };
 function dgInvalidar(){ DG_SIG = ''; }
+// Si la configuración cambió mientras la pantalla estaba abierta, al volver a la pestaña se vuelve a dibujar la ficha
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden || typeof state === 'undefined' || !state.record) return;
+  const rol = { administrador:'adm', estudiante:'est', empresa:'emp', supervisor:'sup' }[state.role], cont = rol && document.getElementById(DG_CONT[rol]);
+  if(cont) dgPrecargar(state.record.documento, rol === 'adm').then(cambio=>{ if(cambio) cont.innerHTML = dgRender(state.record, rol === 'adm', rol); }).catch(()=>{});
+});
 async function dgPrecargar(doc, editable){
   try{
     if(typeof sb === 'undefined' || !sb) return false;
@@ -40,7 +46,7 @@ function dgCampoEdit(c, p){
   const ay = c.ayuda ? '<small class="helptext" style="display:block;margin-top:3px;">' + escapeHtmlFicha(c.ayuda) + '</small>' : '';
   let ctl;
   if(c.tipo === 'parrafo') ctl = '<textarea id="' + id + '" rows="3" maxlength="1000">' + escapeHtmlFicha(v) + '</textarea>';
-  else if(c.tipo === 'lista') ctl = '<select id="' + id + '"><option value="">Sin definir…</option>' + (c.opciones || []).map(o=>'<option value="' + escapeAttr(o) + '"' + (o === v ? ' selected' : '') + '>' + escapeHtmlFicha(o) + '</option>').join('') + '</select>';
+  else if(c.tipo === 'lista') ctl = '<select id="' + id + '"><option value="">Sin definir…</option>' + (c.opciones || []).concat(v && !(c.opciones || []).includes(v) ? [v] : []).map(o=>'<option value="' + escapeAttr(o) + '"' + (o === v ? ' selected' : '') + '>' + escapeHtmlFicha(o) + (o === v && !(c.opciones || []).includes(o) ? ' (valor anterior)' : '') + '</option>').join('') + '</select>';
   else if(c.tipo === 'si_no') ctl = '<select id="' + id + '"><option value="">Sin definir…</option>' + ['Sí', 'No'].map(o=>'<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
   else ctl = '<input id="' + id + '" value="' + escapeAttr(v) + '" maxlength="200"' + (c.tipo === 'fecha' ? ' type="date"' : c.tipo === 'correo' ? ' type="email"' : c.tipo === 'telefono' ? ' type="tel"' : c.tipo === 'numero' ? ' inputmode="decimal"' : '') + '>';
   return '<div class="field"' + (c.tipo === 'parrafo' ? ' style="grid-column:1/-1;"' : '') + '>' + lab + ctl + ay + '</div>';
