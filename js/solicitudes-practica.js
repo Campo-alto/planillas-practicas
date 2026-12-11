@@ -83,7 +83,7 @@ async function spaDetalle(id){
 }
 function spaPintarDetalle(){
   const el = document.getElementById('screen-admin-solprac-det'), d = spaDet; if(!el || !d) return;
-  const s = d.solicitud, e = d.estudiante, rev = s.estado === 'enviada', ver = s.estado === 'revision_fin' && typeof puede === 'function' && puede('est_verif_fin');
+  const s = d.solicitud, e = d.estudiante, rev = s.estado === 'enviada', revDoc = s.estado === 'enviada' || s.estado === 'revision_fin', ver = s.estado === 'revision_fin' && typeof puede === 'function' && puede('est_verif_fin');
   const datos = Object.keys(s.datos || {}).map(k=>`<tr><td><b>${esc(SPA_ETQ[k] || k)}</b></td><td>${esc(s.datos[k])}</td></tr>`).join('');
   const docs = d.requisitos.map(r=>{
     const x = r.doc;
@@ -91,7 +91,7 @@ function spaPintarDetalle(){
       <td>${x ? esc(x.nombre_archivo) + '<div class="aud-ref">' + spaTam(x.tamano) + ' · ' + spaF(x.subido_en) + '</div>' : '<span style="color:var(--danger)">' + (r.obligatorio ? 'Falta' : 'No subido') + '</span>'}</td>
       <td>${x ? spaChip(x.estado) + (x.observacion ? '<div class="aud-ref">' + esc(x.observacion) + '</div>' : '') : ''}</td>
       <td class="aud-nw">${x ? `<button class="ghost" style="padding:5px 10px;font-size:12px;" onclick="spaVerDoc('${esc(s.id)}','${esc(r.id)}')">👁 Vista previa</button>
-        ${rev ? `<button class="primary" style="padding:5px 10px;font-size:12px;" title="Aprobar documento" onclick="spaMarcar('${esc(r.id)}','ok')">✔</button>
+        ${revDoc ? `<button class="primary" style="padding:5px 10px;font-size:12px;" title="Aprobar documento" onclick="spaMarcar('${esc(r.id)}','ok')">✔</button>
         <button class="danger" style="padding:5px 10px;font-size:12px;" title="Devolver documento" onclick="spaMarcar('${esc(r.id)}','rechazado')">✖</button>` : ''}` : ''}</td></tr>`;
   }).join('');
   el.innerHTML = `<button class="linkbtn" onclick="abrirSolicitudesPractica()">← Volver a la bandeja</button>
@@ -101,7 +101,7 @@ function spaPintarDetalle(){
     <div class="card"><div class="section-bar deep">Datos del estudiante</div>${datos ? '<div class="cupos-wrap"><table class="cupos-table aud-tabla"><thead><tr><th>Dato</th><th>Valor</th></tr></thead><tbody>' + datos + '</tbody></table></div>' : '<p class="helptext">Sin datos.</p>'}</div>
     <div class="card"><div class="section-bar deep">Documentos</div>
       <div class="cupos-wrap"><table class="cupos-table aud-tabla"><thead><tr><th>Documento</th><th>Archivo</th><th>Revisión</th><th></th></tr></thead><tbody>${docs || '<tr><td colspan="4">Esta modalidad no tiene documentos.</td></tr>'}</tbody></table></div>
-      ${rev ? '<p class="helptext" style="margin-top:8px;">Marca ✔ (aprobado) o ✖ (devuelto, con motivo) en cada documento. Luego resuelve la solicitud.</p>' : ''}</div>
+      ${revDoc ? '<p class="helptext" style="margin-top:8px;">Marca ✔ (aprobado) o ✖ (devuelto, con motivo) en cada documento. Luego resuelve la solicitud.</p>' : ''}</div>
     ${s.estado === 'revision_fin' ? `<div class="card" style="border:2px solid #E0B84A;"><div class="section-bar deep">Segunda revisión · Verificación financiera y académica</div>
       <p class="helptext" style="text-align:justify;">Los documentos ya fueron aprobados${s.docs_por ? ' por <b>' + esc(s.docs_por) + '</b>' : ''}${s.docs_en ? ' el ' + spaF(s.docs_en) : ''}. Antes de que el estudiante pueda asignarse, confirma que está <b>al día en lo financiero (pagos) y en lo académico (notas)</b>.</p>
       ${s.verif_obs ? `<div class="note-box"><b>Última nota:</b> ${esc(s.verif_obs)}${s.verif_por ? ' · ' + esc(s.verif_por) : ''}</div>` : ''}
