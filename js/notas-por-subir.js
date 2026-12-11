@@ -39,7 +39,7 @@ async function npMarcar(i){
   if(!confirm('¿Confirmas que ya subiste al sistema ' + (x.meses.length === 1 ? 'el mes ' : 'los meses ') + x.meses.join(', ') + ' de ' + x.nombre + '?')) return;
   const { error } = await sb.rpc('admin_notas_marcar_subidas', { p_documento: x.documento, p_meses: x.meses });
   if(error){ toast(error.message, true); return; }
-  toast('Marcadas como subidas'); if(gdNotasAbierto) npInline(true); else abrirNotasPorSubir(); if(typeof gdPendientes === 'function') gdPendientes(); if(typeof ntCargar === 'function') ntCargar(false);
+  toast('Marcadas como subidas'); if(gdNotasAbierto) npInline(true); else abrirNotasPorSubir(); if(typeof gdPendientes === 'function') gdPendientes(); if(typeof ntCargar === 'function') ntCargar(false); npMarcarPendientes();
 }
 
 /* Campana del administrador: aviso fijo mientras haya notas por subir (al pulsar, abre la lista) */
@@ -104,4 +104,26 @@ async function npInline(forzar){
     const _p = gdPendientes;
     gdPendientes = async function(){ const r = await _p.apply(this, arguments); if(gdNotasAbierto) npInline(true); return r; };
   }
+})();
+
+
+/* Numerito rojo con las notas pendientes por subir, en la tarjeta «Notas por subir al sistema» del panel */
+async function npMarcarPendientes(){
+  try{
+    if(typeof sb === 'undefined' || !sb) return;
+    const { data, error } = await sb.rpc('admin_notas_por_subir_n');
+    if(error) return;
+    const n = Number(data) || 0;
+    const c = [...document.querySelectorAll('.fn-card')].find(x=>x.getAttribute('data-fn') === 'Notas por subir al sistema');
+    const sl = c && c.querySelector('.fn-badge');
+    if(sl) sl.innerHTML = n ? '<span class="sa-badge" title="Estudiantes con notas por subir al sistema">' + n + '</span>' : '';
+  }catch(_){}
+}
+(function(){
+  if(typeof showScreen !== 'function') return;
+  const _show = showScreen;
+  showScreen = function(id){
+    _show(id);
+    if(id === 'screen-admin-hub') setTimeout(npMarcarPendientes, 900);
+  };
 })();
