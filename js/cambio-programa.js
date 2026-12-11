@@ -1,3 +1,10 @@
+function cpgPuede(){ return typeof puede !== 'function' || puede('ing_prog_cambiar'); }
+function cpgSoloVer(){
+  if(cpgPuede()) return;
+  document.querySelectorAll('#cpgLista input[type=checkbox], #cpgLista select').forEach(x=>{ x.style.display = 'none'; });
+  const t = document.getElementById('cpgLista'); if(t && !document.getElementById('cpgAviso')) t.insertAdjacentHTML('afterbegin', '<p class="helptext" id="cpgAviso"><b>Tu rol solo puede ver esta lista.</b> Para cambiar programas pide el permiso «Cambiar programa · cambiarlo».</p>');
+  const ex = document.getElementById('cpgArch'); if(ex && ex.closest('.card')) ex.closest('.card').style.display = 'none';
+}
 /* ===== CAMBIAR EL PROGRAMA DE ESTUDIANTES (administrador) =====
    Requiere cambio-programa-etapa137.sql. Va en js/ y se carga en administrador.html (después de cambio-modalidad.js).
    Lista: Estudiante · Programa principal · Programa de cambio · Guardar. Los cambios se acumulan y se guardan juntos. Todo se valida en el servidor y queda en auditoría. */
@@ -37,7 +44,7 @@ async function cpgCargar(){
     cpgFilas.map((r, i)=>'<tr id="cpgR' + i + '"' + (cpgPend[r.documento] ? ' style="background:#FEF3C7;"' : '') + '><td><input type="checkbox" data-i="' + i + '" onchange="cpgMarcar(this)"' + (cpgSel[r.documento] ? ' checked' : '') + '></td><td><b>' + cpgE(r.nombre) + '</b><br><span class="aud-ref">' + cpgE(r.documento) + (r.sede ? ' · ' + cpgE(r.sede) : '') + (r.semestre ? ' · ' + cpgE(r.semestre) : '') + '</span></td><td>' + cpgE(r.programa || '—') +
       '</td><td><select data-i="' + i + '" onchange="cpgElegir(this)">' + cpgOpciones(cpgPend[r.documento] || '') + '</select></td></tr>').join('') + '</tbody></table></div>'
     : '<p class="helptext">No se encontraron estudiantes.</p>';
-  cpgBarra();
+  cpgBarra(); cpgSoloVer();
 }
 function cpgElegir(sel){
   const r = cpgFilas[+sel.dataset.i]; if(!r) return;
@@ -60,6 +67,7 @@ function cpgAplicar(){
   cpgBarra();
 }
 function cpgBarra(){
+  if(!cpgPuede()) return;
   const n = Object.keys(cpgPend).length, m = Object.keys(cpgSel).length, prev = (document.getElementById('cpgMasivo') || {}).value || '';
   document.getElementById('cpgBarra').innerHTML =
     '<div class="card" style="margin:10px 0;"><b>Cambio en grupo</b> <span class="helptext">Marca estudiantes con la casilla, elige un programa y aplícalo a todos los marcados (' + m + ' marcado(s)).</span>' +
