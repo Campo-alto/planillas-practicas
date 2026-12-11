@@ -1,3 +1,4 @@
+function spaPuede(m){ return typeof puede !== 'function' || puede(m); }
 /* ============================= SOLICITUDES DE PRÁCTICA (encargado) + DOCUMENTOS POR MODALIDAD =============================
    1) Bandeja: las solicitudes que envían los estudiantes (modalidad + datos + documentos en PDF). Se revisa cada documento
       (✔ aprobado / ✖ devuelto con motivo) y se APRUEBA (la modalidad y los datos pasan al estudiante), se DEVUELVE para que
@@ -46,7 +47,7 @@ async function abrirSolicitudesPractica(){
       <div id="spaTabla"><p style="color:var(--muted)">Cargando…</p></div>
     </div>`;
   showScreen('screen-admin-solprac');
-  const _pref = spaPref || ((typeof puede === 'function' && !puede('est_registrados') && puede('est_verif_fin')) ? 'revision_fin' : null); spaPref = null;
+  const _pref = spaPref || ((typeof puede === 'function' && !puede('ing_sol_ver') && !puede('ing_sol_revisar') && !puede('ing_sol_resolver') && (puede('est_verif_fin') || puede('ing_ver_decidir'))) ? 'revision_fin' : null); spaPref = null;
   if(_pref){ const q = document.getElementById('spaEstado'); if(q) q.value = _pref; }
   spaCargarModalidades();
   spaConsultar();
@@ -83,7 +84,7 @@ async function spaDetalle(id){
 }
 function spaPintarDetalle(){
   const el = document.getElementById('screen-admin-solprac-det'), d = spaDet; if(!el || !d) return;
-  const s = d.solicitud, e = d.estudiante, rev = s.estado === 'enviada', revDoc = ['enviada', 'revision_fin', 'devuelta'].includes(s.estado), ver = s.estado === 'revision_fin' && typeof puede === 'function' && puede('est_verif_fin');
+  const s = d.solicitud, e = d.estudiante, rev = s.estado === 'enviada', revDoc = ['enviada', 'revision_fin', 'devuelta'].includes(s.estado) && spaPuede('ing_sol_revisar'), ver = s.estado === 'revision_fin' && spaPuede('ing_ver_decidir'), pRes = spaPuede('ing_sol_resolver');
   const datos = Object.keys(s.datos || {}).map(k=>`<tr><td><b>${esc(SPA_ETQ[k] || k)}</b></td><td>${esc(s.datos[k])}</td></tr>`).join('');
   const docs = d.requisitos.map(r=>{
     const x = r.doc;
@@ -114,10 +115,10 @@ function spaPintarDetalle(){
         <button class="danger" onclick="spaVerificar('rechazar')">✖ Rechazar (cierra el proceso)</button></div>`
       : '<p class="helptext"><b>Tu rol no tiene habilitada la verificación financiera y académica.</b> Esta solicitud la confirma otra persona.</p>'}</div>` : ''}
     ${rev && s.modalidad && !/contrato.*aprendizaje/i.test(s.modalidad) ? spaPanelParalelo(s) : ''}
-    ${rev ? `<div class="actions-row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;">
+    ${rev && pRes ? `<div class="actions-row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;">
       <button class="primary" onclick="spaResolver('aprobar')">Aprobar solicitud</button>
       <button class="ghost" onclick="spaResolver('devolver')">Devolver para corregir</button></div>` : ''}
-    ${s.estado === 'rechazada' ? `<div class="card" style="border:2px solid #0E7C86;"><div class="section-bar deep">↩ Reabrir y restablecer el proceso</div>
+    ${s.estado === 'rechazada' && spaPuede('ing_sol_reabrir') ? `<div class="card" style="border:2px solid #0E7C86;"><div class="section-bar deep">↩ Reabrir y restablecer el proceso</div>
       <p class="helptext" style="text-align:justify;">Una solicitud rechazada no tiene por qué quedar cerrada. Reábrela para que el estudiante <b>continúe</b>: conserva sus datos y sus documentos. Al reabrirla se le avisa y queda registrado en la auditoría.</p>
       <div class="field"><label>¿A dónde vuelve la solicitud?</label><select id="spaReDest"><option value="revision_fin">Verificación financiera y académica (documentos ya aprobados)</option><option value="enviada">En revisión de documentos</option><option value="devuelta">Devuelta al estudiante para que corrija y continúe</option></select></div>
       <div class="field"><label>Indicación para el estudiante (obligatoria)</label><textarea id="spaReObs" class="ca-obs" rows="3" maxlength="300" placeholder="Ej.: ya radicaste la mensualidad; tu solicitud sigue su proceso"></textarea></div>
@@ -153,7 +154,7 @@ async function spaEnviarCorreo(to, asunto, texto){
 /* Verificación financiera/académica en paralelo (mientras se revisan los documentos) */
 function spaOpcVer(v, sel){ return '<option value=""' + (sel === null || sel === undefined ? ' selected' : '') + '>Sin revisar</option><option value="si"' + (sel === true ? ' selected' : '') + '>✔ Al día</option><option value="no"' + (sel === false ? ' selected' : '') + '>✖ NO está al día</option>'; }
 function spaPanelParalelo(s){
-  const ok = typeof puede === 'function' && puede('est_verif_fin');
+  const ok = typeof puede === 'function' && (puede('est_verif_fin') || puede('ing_ver_decidir'));
   const nota = s.verif_en ? `<div class="note-box"><b>Ya registrado${s.verif_por ? ' por ' + esc(s.verif_por) : ''} el ${spaF(s.verif_en)}.</b>${s.verif_obs ? ' ' + esc(s.verif_obs) : ''}</div>` : '';
   return `<div class="card" style="border:2px solid #E0B84A;"><div class="section-bar deep">Verificación financiera y académica (puedes hacerla ahora)</div>
     <p class="helptext" style="text-align:justify;">Puedes dejar registrado <b>desde ya</b> si el estudiante está al día en pagos y notas, sin esperar a aprobar los documentos. Si devuelves la solicitud para corregir, el estudiante recibe <b>todo lo pendiente en un solo mensaje</b>. Si queda «al día» en ambos, al aprobar los documentos la solicitud se aprueba completa.</p>
@@ -189,7 +190,7 @@ async function spaResolver(accion){
   const _f = document.getElementById('spaPFin'), _a = document.getElementById('spaPAca');
   const _cv = v => v === 'si' ? true : v === 'no' ? false : null;
   const fin0 = _f ? _cv(_f.value) : s.verif_financiera, aca0 = _a ? _cv(_a.value) : s.verif_academica;
-  const puedeVer = typeof puede === 'function' && puede('est_verif_fin');
+  const puedeVer = typeof puede === 'function' && (puede('est_verif_fin') || puede('ing_ver_decidir'));
   const auto = accion === 'aprobar' && dosPasos && puedeVer && fin0 === true && aca0 === true;
   if(accion === 'aprobar'){
     const mal = (fin0 === false || aca0 === false) ? '\n\n⚠ OJO: registraste que NO está al día. Si apruebas los documentos pasará a la segunda revisión, donde podrás rechazarla.' : '';
@@ -240,7 +241,7 @@ async function spaResolver(accion){
   if(falloSG) { abrirSolicitudesPractica(); return; }
   toast(fallo ? 'Listo, pero no se pudo enviar el correo al estudiante: ' + fallo : (accion === 'aprobar' ? (data.siguiente === 'verificacion' ? 'Documentos aprobados: pasa a la verificación financiera y académica' : 'Solicitud aprobada y estudiante notificado') : accion === 'devolver' ? 'Solicitud devuelta y estudiante notificado' : 'Solicitud rechazada y estudiante notificado'), !!fallo);
   if(accion === 'aprobar' && data.siguiente === 'verificacion'){
-    if(typeof puede === 'function' && puede('est_verif_fin')){
+    if(typeof puede === 'function' && (puede('est_verif_fin') || puede('ing_ver_decidir'))){
       if(confirm('Documentos aprobados.\n\n¿Quieres hacer AHORA la segunda revisión (financiera y académica) de ' + nombre + '?\n\nAceptar = abrirla ahora.\nCancelar = queda en «Verificación financiera y académica» para después (Panel → Estudiantes).')){ spaDetalle(s.id); return; }
     } else {
       alert('Documentos aprobados.\n\nLa solicitud de ' + nombre + ' quedó en «Verificación financiera y académica». Esa segunda revisión la hace la persona con ese permiso (Panel → Estudiantes → Verificación financiera y académica).');
