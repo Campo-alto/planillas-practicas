@@ -95,6 +95,7 @@ async function svEnviarConcepto(i){
 /* RAP: una sola reunión; en ella se llenan las dos visitas */
 function svEsRap(m){ return /previos|\brap\b/i.test(String(m || '')); }
 function svModDoc(doc){ const v = svVisitas.find(x=>x.documento === doc) || svDisp.find(x=>x.documento === doc) || {}; return v.modalidad || ''; }
+function svFechaSolo(f){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : '<span class="aud-ref">—</span>'; }
 function svFmtFecha(x){ if(!x) return ''; const p = String(x.fecha).slice(0,10).split('-'); return p[2] + '/' + p[1] + '/' + p[0] + (x.hora ? ' ' + esc(x.hora) : ''); }
 function svFechasHtml(doc){
   const f = svFechas[doc] || {};
@@ -156,15 +157,15 @@ async function svDisponibles(){
   if(typeof state === 'undefined' || state.role !== 'supervisor' || !state.token) return;
   const c = svTarjetaDisp(); if(!c) return; c.style.display = 'block';
   const q = (document.getElementById('svDispQ') || {}).value || '';
-  if(!document.getElementById('svDispQ')) c.innerHTML = '<div class="section-bar teal">Estudiantes disponibles para visita</div><p class="helptext">Estos estudiantes aún no tienen supervisor. Comunícate con el estudiante, acuerden la fecha de la <b>visita 1 o 2</b> y pulsa «Tomar y programar»: quedará a tu cargo (bloqueado para los demás supervisores) y recibirá un correo con la fecha.</p><div class="lista-top"><input type="search" id="svDispQ" class="lista-busca" placeholder="🔎 Buscar por nombre o documento…" oninput="clearTimeout(window._svT);window._svT=setTimeout(svDisponibles,350)"></div><div id="svDispLista"><p style="color:var(--muted)">Cargando…</p></div>';
+  if(!document.getElementById('svDispQ')) c.innerHTML = '<div class="section-bar teal">Estudiantes disponibles para visita</div><p class="helptext">Estos estudiantes ya tienen lugar de práctica asignado y aún no tienen supervisor. Comunícate con el estudiante, acuerden la fecha de la <b>visita 1 o 2</b> y pulsa «Tomar y programar»: quedará a tu cargo (bloqueado para los demás supervisores) y recibirá un correo con la fecha.</p><div class="lista-top"><input type="search" id="svDispQ" class="lista-busca" placeholder="🔎 Buscar por nombre, documento o empresa…" oninput="clearTimeout(window._svT);window._svT=setTimeout(svDisponibles,350)"></div><div id="svDispLista"><p style="color:var(--muted)">Cargando…</p></div>';
   const { data, error } = await sb.rpc('sup_estudiantes_disponibles', { p_token: state.token, p_texto: q || null });
   const l = document.getElementById('svDispLista'); if(!l) return;
   if(error){ l.innerHTML = '<p style="color:var(--muted);font-size:13px;">No se pudo cargar la lista (' + esc(error.message) + ')' + (/does not exist|Could not find/i.test(error.message) ? ' ¿Ejecutaste visitas-fechas-etapa42.sql?' : '') + '</p>'; return; }
   svDisp = data || [];
   l.innerHTML = !svDisp.length ? '<p style="color:var(--muted);font-size:13.5px;">No hay estudiantes disponibles' + (q ? ' con esa búsqueda' : ' por ahora') + '.</p>' :
-    '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Estudiante</th><th>Contacto</th><th>Modalidad / programa</th><th>Lugar de prácticas</th><th>Visitas</th><th></th></tr></thead><tbody>' +
+    '<div class="cupos-wrap"><table class="cupos-table"><thead><tr><th>Estudiante</th><th>Contacto</th><th>Modalidad / programa</th><th>Lugar de prácticas</th><th>Inicio</th><th>Fin</th><th>Visitas</th><th></th></tr></thead><tbody>' +
     svDisp.map((e,i)=>`<tr><td><b>${esc(e.nombre || '')}</b><br><span class="aud-ref">Doc. ${esc(e.documento)}</span></td>
-      <td><span class="aud-ref">${esc(e.telefono || '—')}<br>${esc(e.correo || '—')}</span></td><td>${esc(e.modalidad || '—')}<br><span class="aud-ref">${esc(e.programa || '')}</span></td><td>${esc(e.sitio || '—')}</td>
+      <td><span class="aud-ref">${esc(e.telefono || '—')}<br>${esc(e.correo || '—')}</span></td><td>${esc(e.modalidad || '—')}<br><span class="aud-ref">${esc(e.programa || '')}</span></td><td><b>${esc(e.sitio || '—')}</b></td><td class="aud-nw">${svFechaSolo(e.fecha_inicio)}</td><td class="aud-nw">${svFechaSolo(e.fecha_fin)}</td>
       <td class="aud-nw">${svEsRap(e.modalidad) ? `<span class="aud-ref">Reunión única: ${e.hecha1 && e.hecha2 ? '✔ hecha' : (e.fecha1 ? svFmtFecha({ fecha:e.fecha1 }) : 'pendiente')}</span>` : `<span class="aud-ref">V1: ${e.hecha1 ? '✔ hecha' : (e.fecha1 ? svFmtFecha({ fecha:e.fecha1 }) : 'pendiente')}<br>V2: ${e.hecha2 ? '✔ hecha' : (e.fecha2 ? svFmtFecha({ fecha:e.fecha2 }) : 'pendiente')}</span>`}</td>
       <td><button class="primary" onclick="svTomar(${i})">Tomar y programar</button></td></tr>`).join('') + '</tbody></table></div>';
 }
