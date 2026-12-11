@@ -111,12 +111,26 @@ function spaPintarDetalle(){
       <div class="actions-row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;">
         <button class="primary" onclick="spaVerificar('aprobar')">✔ Está al día: aprobar</button>
         <button class="ghost" onclick="spaVerificar('pendiente')">⏸ Dejar pendiente</button>
-        <button class="danger" onclick="spaVerificar('rechazar')">✖ No está al día: rechazar</button></div>`
+        <button class="danger" onclick="spaVerificar('rechazar')">✖ Rechazar (cierra el proceso)</button></div>`
       : '<p class="helptext"><b>Tu rol no tiene habilitada la verificación financiera y académica.</b> Esta solicitud la confirma otra persona.</p>'}</div>` : ''}
     ${rev && s.modalidad && !/contrato.*aprendizaje/i.test(s.modalidad) ? spaPanelParalelo(s) : ''}
     ${rev ? `<div class="actions-row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;">
       <button class="primary" onclick="spaResolver('aprobar')">Aprobar solicitud</button>
-      <button class="ghost" onclick="spaResolver('devolver')">Devolver para corregir</button></div>` : ''}`;
+      <button class="ghost" onclick="spaResolver('devolver')">Devolver para corregir</button></div>` : ''}
+    ${s.estado === 'rechazada' ? `<div class="card" style="border:2px solid #0E7C86;"><div class="section-bar deep">↩ Reabrir y restablecer el proceso</div>
+      <p class="helptext" style="text-align:justify;">Una solicitud rechazada no tiene por qué quedar cerrada. Reábrela para que el estudiante <b>continúe</b>: conserva sus datos y sus documentos. Al reabrirla se le avisa y queda registrado en la auditoría.</p>
+      <div class="field"><label>¿A dónde vuelve la solicitud?</label><select id="spaReDest"><option value="revision_fin">Verificación financiera y académica (documentos ya aprobados)</option><option value="enviada">En revisión de documentos</option><option value="devuelta">Devuelta al estudiante para que corrija y continúe</option></select></div>
+      <div class="field"><label>Indicación para el estudiante (obligatoria)</label><textarea id="spaReObs" class="ca-obs" rows="3" maxlength="300" placeholder="Ej.: ya radicaste la mensualidad; tu solicitud sigue su proceso"></textarea></div>
+      <div class="actions-row" style="justify-content:flex-start;"><button class="primary" onclick="spaReabrir()">↩ Reabrir solicitud</button></div></div>` : ''}`;
+}
+async function spaReabrir(){
+  const s = spaDet.solicitud, nombre = spaDet.estudiante.nombre || s.documento;
+  const dest = document.getElementById('spaReDest').value, obs = ((document.getElementById('spaReObs') || {}).value || '').trim();
+  if(!obs){ toast('Escribe la indicación para el estudiante', true); return; }
+  if(!confirm('¿Reabrir la solicitud de ' + nombre + '? El estudiante recibirá un aviso y podrá continuar.')) return;
+  const { error } = await sb.rpc('admin_sol_pr_reabrir', { p_id: s.id, p_destino: dest, p_obs: obs });
+  if(error){ toast(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste reabrir-solicitud-practica-etapa140.sql?)' : ''), true); return; }
+  toast('Solicitud reabierta: el estudiante ya puede continuar.'); spaDetalle(s.id);
 }
 /* Vista previa dentro de la plataforma (se dibuja en pantalla; sin botón de descargar ni imprimir) */
 async function spaVerDoc(id, req){
@@ -245,7 +259,7 @@ async function spaVerificar(accion){
     if(!fin || !aca){ toast('Para aprobar marca las dos casillas: financiero y académico', true); return; }
     if(!confirm('¿Confirmas que ' + nombre + ' está AL DÍA en lo financiero y en lo académico?\nQuedará con la modalidad «' + s.modalidad + '» y podrá continuar con su asignación.')) return;
   } else if(!obs){ toast('Escribe la observación: qué debe resolver el estudiante', true); return; }
-  else if(accion === 'rechazar' && !confirm('¿Rechazar la solicitud de ' + nombre + ' por no estar al día?')) return;
+  else if(accion === 'rechazar' && !confirm('⚠ ¿Rechazar la solicitud de ' + nombre + '?\n\nRechazar CIERRA su proceso. Si solo le falta ponerse al día (pago, notas), usa «⏸ Dejar pendiente»: así la solicitud sigue abierta y no pierde su lugar.\n\n(Si te equivocas, luego puedes reabrirla desde la solicitud rechazada.)')) return;
   const { data, error } = await sb.rpc('admin_sol_pr_verificar', { p_id: s.id, p_accion: accion, p_fin: fin, p_aca: aca, p_obs: obs });
   if(error){ toast(error.message, true); return; }
   await spaPostVerificar(accion, data);
