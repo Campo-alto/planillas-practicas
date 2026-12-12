@@ -1,14 +1,16 @@
 /* Contrato de aprendizaje · estudiantes que YA firmaron su contrato (antes del módulo).
    Tarjeta en la pestaña «Contrato de aprendizaje» del estudiante: indica que ya firmó, sube DOS PDF:
    la carta de fechas y el contrato firmado. No necesita hoja de vida ni postularse. La asistente los revisa y, al aceptarlos, se habilitan las planillas.
-   Requiere contrato-previo-carta-etapa108.sql. Va en js/ después de contratacion.js. */
+   Requiere contrato-previo-carta-etapa108.sql. Va en js/ después de contratacion.js.
+   Etapa 149: la tarjeta pasa a ser «¿Cuál es tu caso?» con DOS opciones grandes (A: todavía no firmé · B: ya firmé), aparece desde el primer
+   momento (antes de inscribirse) y quien elige B sube sus 2 PDF sin inscribirse antes (la base lo inscribe sola). */
 const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institución no asigna la real (etapa 117)
 (function(){
   if(typeof caRenderEstudiante !== 'function') return;
   const _r = caRenderEstudiante;
   function puede(d){
     const i = d && d.inscripcion;
-    return !!(d && d.aplica && i && (i.estado === 'pendiente' || i.estado === 'apto'));
+    return !!(d && d.aplica && (!i || i.estado === 'pendiente' || i.estado === 'apto'));
   }
   caRenderEstudiante = function(){
     const r = _r.apply(this, arguments);
@@ -16,30 +18,61 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
     return r;
   };
   const falta = e => /does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste contrato-previo-carta-etapa108.sql?)' : '';
+  function cpEstilos(){
+    if(document.getElementById('cpCss')) return;
+    const st = document.createElement('style'); st.id = 'cpCss';
+    st.textContent = '.cp-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin:10px 0}' +
+      '.cp-op{border:2px solid #d8d3c4;border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}' +
+      '.cp-op.cp-a{border-color:#9ccfb6;background:#f3faf6}.cp-op.cp-b{border-color:#9db9d6;background:#f2f7fc}' +
+      '.cp-tit{font-size:17px;font-weight:700;line-height:1.25}.cp-sub{font-size:14px}.cp-pasos{font-size:13px;color:#5b5b52}' +
+      '.cp-op button{margin-top:auto;font-size:15px;padding:12px 14px}';
+    document.head.appendChild(st);
+  }
   async function cpPintar(){
     const el = document.getElementById('estCaCard'); if(!el || document.getElementById('cpCard')) return;
-    const box = document.createElement('div'); box.id = 'cpCard'; box.className = 'note-box'; box.style.marginTop = '16px';
-    box.innerHTML = '<b>📄 ¿Ya firmaste tu contrato de aprendizaje?</b><div id="cpCuerpo" style="margin-top:8px;"><span class="helptext">Cargando…</span></div><div id="cpMsg" style="margin-top:6px;font-size:13px;"></div>';
-    const sig = el.querySelector('.ca-sig');   // justo debajo del «siguiente paso», antes de la hoja de vida
-    if(sig) sig.insertAdjacentElement('afterend', box); else el.appendChild(box);
+    cpEstilos();
+    const sinInsc = !(caEst && caEst.inscripcion);
+    const box = document.createElement('div'); box.id = 'cpCard'; box.style.margin = '12px 0 18px';
+    box.innerHTML = '<div id="cpCuerpo"><span class="helptext">Cargando…</span></div><div id="cpMsg" style="margin-top:6px;font-size:13px;"></div>';
+    const barra = el.querySelector('.section-bar');
+    if(barra) barra.insertAdjacentElement('afterend', box); else el.prepend(box);
+    if(sinInsc){   // el botón «Inscribirme» de siempre se reemplaza por la opción A
+      el.querySelectorAll('button[onclick="caInscribirme()"]').forEach(b=>{ const f = b.closest('.actions-row'); const t = f && f.previousElementSibling; if(t && t.matches('p.helptext')) t.remove(); if(f) f.remove(); });
+    }
     const c = document.getElementById('cpCuerpo');
-    if(caEst && caEst.__soloVer){ c.innerHTML = '<p class="helptext" style="margin:0;">Vista previa: aquí el estudiante indica que ya firmó y sube la <b>carta de fechas</b> y el <b>contrato firmado</b> (2 PDF). No necesita hoja de vida ni postularse. Tú los revisas en Contrato de aprendizaje → Procesos.</p>'; return; }
+    if(caEst && caEst.__soloVer){ c.innerHTML = '<p class="helptext" style="margin:0;">Vista previa: el estudiante ve dos opciones grandes: <b>A · todavía no he firmado contrato</b> (hace el proceso completo) y <b>B · ya firmé</b> (sube la carta de fechas y el contrato firmado, sin hoja de vida ni postulación). Tú los revisas en Contrato de aprendizaje → Procesos.</p>'; return; }
     let est;
     try{ est = await caRpc('est_ca_previo_estado', { p_token: state.token }); }
     catch(e){ c.innerHTML = '<span style="color:var(--danger)">' + esc(e.message) + falta(e) + '</span>'; return; }
     if(est.estado === 'otro' || est.estado === 'aceptado'){ box.remove(); return; }
     if(est.estado === 'pendiente'){
-      c.innerHTML = '<p class="helptext" style="margin:0;">✅ Enviaste tu contrato firmado y tu carta de fechas' + (est.empresa && est.empresa !== CP_SIN ? ' (' + esc(est.empresa) + ')' : '') + '. La asistente los está revisando; cuando los acepte se habilitarán tus planillas y te avisaremos por correo y en la plataforma.</p>'; return;
+      Array.from(el.children).forEach(h=>{ if(h !== box && !h.classList.contains('section-bar')) h.style.display = 'none'; });   // ya envió: se oculta el resto del proceso largo
+      c.innerHTML = '<div class="note-box" style="background:#EAF6F0;border-color:#BFE3D0;color:#1E6B4A;"><b>✅ Listo: ya enviaste tu carta de fechas y tu contrato firmado</b>' + (est.empresa && est.empresa !== CP_SIN ? ' (' + esc(est.empresa) + ')' : '') + '.<br>No tienes que hacer nada más por ahora. La asistente los está revisando; cuando los acepte se habilitarán tus planillas y te avisaremos por correo y en la plataforma.</div>'; return;
     }
     const devuelto = est.estado === 'rechazado';
-    c.innerHTML = '<p class="helptext" style="margin:0 0 8px;">Si firmaste tu contrato con la empresa antes de que existiera este módulo, <b>no necesitas hacer la hoja de vida ni postularte</b>: sube tu <b>carta de fechas</b> y tu <b>contrato firmado</b> por ti y por la empresa (dos PDF, máximo 3 MB cada uno). Verificamos tus pagos y la asistente los aprueba.</p>' +
-      (devuelto ? '<div class="note-box" style="margin-bottom:8px;"><b>↩ La institución los devolvió:</b> ' + esc(est.observacion || '') + '<br>Corrige y vuelve a enviarlos' + (est.empresa && est.empresa !== CP_SIN ? ' (' + esc(est.empresa) + ')' : '') + '.</div>'
-        : '<p class="helptext" style="margin:0 0 8px;">No necesitas indicar la empresa: la institución la registra al revisar tus documentos.</p>') +
-      '<div class="field-row"><div class="field"><label>Carta de fechas (PDF) *</label><input type="file" id="cpCarta" accept="application/pdf,.pdf"></div>' +
-      '<div class="field"><label>Contrato firmado (PDF) *</label><input type="file" id="cpArch" accept="application/pdf,.pdf"></div></div>' +
-      '<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:8px 0;"><input type="checkbox" id="cpOk" style="margin-top:3px;"> <span>Declaro que el contrato que adjunto está firmado por mí y por la empresa.</span></label>' +
-      '<div class="actions-row" style="justify-content:flex-start;"><button class="primary" id="cpEnviar" type="button" onclick="cpSubir(' + (devuelto ? 'true' : 'false') + ')">⬆ Enviar carta y contrato</button></div>';
+    const empezar = sinInsc ? '<button class="primary" type="button" onclick="caInscribirme()">Quiero empezar el proceso</button>'
+                            : '<button class="ghost" type="button" onclick="cpSeguir()">Seguir con los pasos de abajo</button>';
+    c.innerHTML = (devuelto ? '<div class="note-box" style="margin-bottom:8px;"><b>↩ La institución devolvió tus documentos:</b> ' + esc(est.observacion || '') + '<br>Corrígelos y vuelve a enviarlos abajo' + (est.empresa && est.empresa !== CP_SIN ? ' (' + esc(est.empresa) + ')' : '') + '.</div>' : '') +
+      '<h3 style="margin:0 0 2px;">¿Cuál es tu caso?</h3><p class="helptext" style="margin:0;">Elige <b>una</b> opción. Si tienes dudas, pregunta en la institución antes de continuar.</p>' +
+      '<div class="cp-dos">' +
+        '<div class="cp-op cp-a"><div class="cp-tit">🟢 A · TODAVÍA NO he firmado contrato</div><div class="cp-sub">Aún no tengo empresa. Quiero que me ayuden a conseguirla.</div>' +
+          '<div class="cp-pasos"><b>Tendrás que:</b> inscribirte → esperar que verifiquen tus pagos → llenar tu hoja de vida → postularte a ofertas de empresas.</div>' + empezar + '</div>' +
+        '<div class="cp-op cp-b"><div class="cp-tit">🔵 B · YA firmé mi contrato con una empresa</div><div class="cp-sub">Ya tengo el contrato firmado por mí y por la empresa.</div>' +
+          '<div class="cp-pasos"><b>Solo necesitas 2 archivos PDF:</b> tu carta de fechas y tu contrato firmado. No haces hoja de vida ni postulaciones.</div>' +
+          '<button class="primary" type="button" onclick="cpAbrirForm()">Subir mis 2 documentos</button></div>' +
+      '</div>' +
+      '<div id="cpForm" style="display:' + (devuelto ? 'block' : 'none') + ';border:2px solid #9db9d6;border-radius:14px;padding:14px;background:#f8fbfe;">' +
+        '<div class="cp-tit" style="margin-bottom:6px;">🔵 Sube tus 2 documentos</div>' +
+        '<p class="helptext" style="margin:0 0 8px;">Cada archivo debe ser PDF y pesar máximo 3 MB. <b>No tienes que escribir el nombre de la empresa</b>: la institución lo registra al revisar.</p>' +
+        '<div class="field-row"><div class="field"><label>1) Carta de fechas (PDF) *</label><input type="file" id="cpCarta" accept="application/pdf,.pdf"></div>' +
+        '<div class="field"><label>2) Contrato firmado (PDF) *</label><input type="file" id="cpArch" accept="application/pdf,.pdf"></div></div>' +
+        '<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:8px 0;"><input type="checkbox" id="cpOk" style="margin-top:3px;"> <span>Declaro que el contrato que adjunto está firmado por mí y por la empresa.</span></label>' +
+        '<div class="actions-row" style="justify-content:flex-start;"><button class="primary" id="cpEnviar" type="button" onclick="cpSubir(' + (devuelto ? 'true' : 'false') + ')">⬆ Enviar mis documentos</button></div>' +
+        '<p class="helptext" style="margin:8px 0 0;">Después de enviarlos, la institución verifica tus pagos y revisa los documentos. Te avisamos por correo.</p>' +
+      '</div>';
   }
+  window.cpAbrirForm = function(){ const f = document.getElementById('cpForm'); if(!f) return; f.style.display = 'block'; f.scrollIntoView({ behavior:'smooth', block:'center' }); };
+  window.cpSeguir = function(){ const f = document.getElementById('cpForm'); if(f) f.style.display = 'none'; const x = document.getElementById('estCaCard'); const sig = x && x.querySelector('.ca-sig'); (sig || x).scrollIntoView({ behavior:'smooth', block:'start' }); };
   window.cpSubir = async function(devuelto){
     const m = document.getElementById('cpMsg'), ok = document.getElementById('cpOk'), btn = document.getElementById('cpEnviar');
     const a = document.getElementById('cpArch').files[0], k = document.getElementById('cpCarta').files[0];
@@ -129,7 +162,7 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
         h = h.replace(/<button class="primary" onclick="caAdmContratoDecidir\('[^']+', true\)">[^<]*<\/button>/, '');
         return '<span class="helptext" style="display:block;margin:4px 0;color:var(--danger);">⚠ Falta la empresa: elígela de la lista o regístrala para poder aceptar.</span>' + btn + h;
       }
-      return btn + h;
+      return btn + `<button class="ghost" type="button" onclick="cpAcceso('${esc(x.id)}', false)">🔑 Acceso de la empresa</button> ` + h;
     }catch(_){ return h; }
   };
   window.cpEmpAbrir = async function(post){
@@ -149,8 +182,9 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
         <div class="field-row">${f('Tel', 'Teléfono')}${f('Ciudad', 'Ciudad')}</div>
         <div class="field-row">${f('Dir', 'Dirección')}${f('Sitio', 'Sitio web')}</div>
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0;"><input type="checkbox" id="cpeSena" style="margin-top:3px;"> <span>Verificada en el SENA</span></label>
-        <p class="helptext">Si el NIT o el correo ya existen, se usa la empresa existente (no se duplica). La empresa queda sin contraseña: puedes enviarle su acceso luego desde la pestaña Empresas.</p>
+        <p class="helptext">Si el NIT o el correo ya existen, se usa la empresa existente (no se duplica).</p>
       </div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0 4px;background:#f2f7fc;border:1px solid #9db9d6;border-radius:10px;padding:10px;"><input type="checkbox" id="cpeAcc" checked style="margin-top:3px;"> <span><b>🔑 Crear también el usuario y la contraseña de la empresa y enviarlos por correo</b><br><span class="helptext">El usuario es el correo de la empresa. Si la empresa ya tenía acceso, no se le cambia la contraseña.</span></span></label>
       <div id="cpeMsg" style="font-size:13px;margin:6px 0;"></div>
       <div class="actions-row" style="justify-content:flex-end;"><button class="ghost" id="cpeX" type="button">Cancelar</button><button class="primary" id="cpeOk" type="button">Guardar empresa</button></div></div>`;
     document.body.appendChild(m);
@@ -159,7 +193,7 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
     document.getElementById('cpeSel').onchange = function(){ document.getElementById('cpeNueva').style.display = this.value === '__nueva' ? 'block' : 'none'; };
     document.getElementById('cpeX').onclick = ()=>m.remove();
     document.getElementById('cpeOk').onclick = async ()=>{
-      const sel = document.getElementById('cpeSel').value, btn = document.getElementById('cpeOk');
+      const sel = document.getElementById('cpeSel').value, btn = document.getElementById('cpeOk'), conAcc = document.getElementById('cpeAcc').checked;
       if(!sel) return fallo('Elige la empresa o registra una nueva.');
       try{
         let r;
@@ -169,15 +203,43 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
           if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('Email'))) return fallo('Escribe un correo electrónico válido.');
           const igual = emp.find(e=>norm(e.razon_social) && norm(e.razon_social) === norm(v('Razon')));
           if(igual && !confirm('Ya existe una empresa llamada «' + igual.razon_social + '». ¿Usar esa en lugar de crear otra?\n\nAceptar = usar la existente · Cancelar = seguir creando la nueva')){ /* sigue creando */ }
-          else if(igual){ btn.disabled = true; r = await caRpc('admin_ca_previo_empresa', { p_post: post, p_empresa: igual.id }); m.remove(); toast('Empresa asignada: ' + r.empresa); caAdmPintar(); return; }
+          else if(igual){ btn.disabled = true; r = await caRpc('admin_ca_previo_empresa', { p_post: post, p_empresa: igual.id }); m.remove(); toast('Empresa asignada: ' + r.empresa); caAdmPintar(); if(conAcc) cpAcceso(post, false); return; }
           btn.disabled = true;
           r = await caRpc('admin_ca_previo_crear_empresa', { p_post: post, p_razon: v('Razon'), p_nit: v('Nit'), p_email: v('Email'), p_contacto: v('Contacto'), p_telefono: v('Tel'), p_direccion: v('Dir'), p_ciudad: v('Ciudad'), p_sitio: v('Sitio'), p_sena: document.getElementById('cpeSena').checked });
-          m.remove(); toast(r.nueva ? 'Empresa registrada y asignada: ' + r.empresa : 'Ya existía: se asignó ' + r.empresa);
+          m.remove(); toast(r.nueva ? 'Empresa registrada y asignada: ' + r.empresa : 'Ya existía: se asignó ' + r.empresa); if(conAcc) setTimeout(()=>cpAcceso(post, false), 300);
         }else{
-          btn.disabled = true; r = await caRpc('admin_ca_previo_empresa', { p_post: post, p_empresa: sel }); m.remove(); toast('Empresa asignada: ' + r.empresa);
+          btn.disabled = true; r = await caRpc('admin_ca_previo_empresa', { p_post: post, p_empresa: sel }); m.remove(); toast('Empresa asignada: ' + r.empresa); if(conAcc) setTimeout(()=>cpAcceso(post, false), 300);
         }
         caAdmPintar();
       }catch(err){ btn.disabled = false; fallo(err.message + (/does not exist|Could not find/i.test(err.message) ? ' (¿ejecutaste contrato-previo-empresa-institucion-etapa117.sql?)' : '')); }
     };
   };
 })();
+
+/* ---------- Institución: usuario y contraseña de la empresa en un solo paso (etapa 149) ----------
+   Crea el acceso (si no lo tenía), muestra la contraseña UNA vez y la envía por correo. Requiere contrato-dos-caminos-etapa149.sql. */
+async function cpAcceso(post, reiniciar){
+  let r;
+  try{ r = await caRpc('admin_ca_previo_acceso', { p_post: post, p_reiniciar: !!reiniciar }); }
+  catch(e){ toast(e.message + (/does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste contrato-dos-caminos-etapa149.sql?)' : ''), true); return; }
+  if(!r.nueva){
+    if(confirm('«' + r.empresa + '» ya tiene acceso (usuario: ' + r.correo + ').\n\n¿Quieres crearle una contraseña NUEVA y enviársela por correo?\nLa contraseña anterior dejará de servir.')) return cpAcceso(post, true);
+    return;
+  }
+  const url = typeof corUrl === 'function' ? corUrl() : location.origin;
+  const texto = 'Hola,\n\nEl Politécnico Campoalto registró a ' + r.empresa + ' en la plataforma de prácticas para gestionar el contrato de aprendizaje de un estudiante.\n\n' +
+    'Ingresa en: ' + url + '\nElige «Empresa».\nUsuario: ' + r.correo + '\nContraseña temporal: ' + r.clave + '\n\nTe recomendamos cambiarla después de ingresar. No compartas esta información. Si no esperabas este mensaje, ignóralo.\n\nPolitécnico Campoalto';
+  let fallo = null;
+  try{ const x = await correoEnviarItems('clave', [{ to: r.correo, asunto: 'Acceso a la plataforma de prácticas - Campoalto', texto }]); if(x && x.errores && x.errores.length) fallo = x.errores[0].error || x.errores[0]; }
+  catch(e){ fallo = e.message; }
+  const prev = document.getElementById('cpAccModal'); if(prev) prev.remove();
+  const m = document.createElement('div'); m.id = 'cpAccModal'; m.className = 'cor-modal';
+  m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:560px;">
+    <h3 style="margin:0 0 6px;">🔑 Acceso de la empresa</h3>
+    <p style="margin:0 0 8px;"><b>${esc(r.empresa)}</b></p>
+    <div class="note-box" style="${fallo ? '' : 'background:#EAF6F0;border-color:#BFE3D0;color:#1E6B4A;'}">${fallo ? '⚠ No se pudo enviar el correo (' + esc(String(fallo)) + '). Entrégale estos datos por otro medio.' : '✉ Se envió el correo con el usuario y la contraseña a ' + esc(r.correo) + '.'}</div>
+    <div style="margin:10px 0;font-size:14px;">Usuario: <b>${esc(r.correo)}</b><br>Contraseña temporal: <b style="font-family:monospace;font-size:16px;">${esc(r.clave)}</b><br><span class="helptext">La contraseña se muestra solo ahora; no queda guardada en claro.</span></div>
+    <div class="actions-row" style="justify-content:flex-end;"><button class="ghost" id="cpAccCopiar" type="button">Copiar mensaje</button><button class="primary" type="button" onclick="document.getElementById('cpAccModal').remove()">Listo</button></div></div>`;
+  document.body.appendChild(m);
+  document.getElementById('cpAccCopiar').onclick = ()=>{ try{ navigator.clipboard.writeText(texto); toast('Mensaje copiado'); }catch(_){ toast('No se pudo copiar', true); } };
+}
