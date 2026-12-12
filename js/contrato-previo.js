@@ -38,6 +38,7 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
     if(barra) barra.insertAdjacentElement('afterend', box); else el.prepend(box);
     if(sinInsc){   // el botón «Inscribirme» de siempre se reemplaza por la opción A
       el.querySelectorAll('button[onclick="caInscribirme()"]').forEach(b=>{ const f = b.closest('.actions-row'); const t = f && f.previousElementSibling; if(t && t.matches('p.helptext')) t.remove(); if(f) f.remove(); });
+      el.querySelectorAll('.ca-sig, .ca-pasos').forEach(n=>n.remove());   // «pulsa Inscribirme…» ya no aplica: primero elige A o B
     }
     const c = document.getElementById('cpCuerpo');
     if(caEst && caEst.__soloVer){ c.innerHTML = '<p class="helptext" style="margin:0;">Vista previa: el estudiante ve dos opciones grandes: <b>A · todavía no he firmado contrato</b> (hace el proceso completo) y <b>B · ya firmé</b> (sube la carta de fechas y el contrato firmado, sin hoja de vida ni postulación). Tú los revisas en Contrato de aprendizaje → Procesos.</p>'; return; }
