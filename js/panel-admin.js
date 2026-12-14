@@ -80,7 +80,8 @@
     { id:'informes', icono:'📈', clase:'administrador', titulo:'Informes y reportes',
       desc:'Cruza la información de estudiantes, empresas, cupos, supervisores, formalización y notas, y preséntala como informe en PDF o Excel.',
       funciones:[
-        { icono:'📈', clase:'administrador', titulo:'Informes y reportes cruzados', mod:'inf_reportes', desc:'Elige qué cruzar, filtra, agrupa y ordena; ponle título y notas, y descárgalo en PDF o Excel.', abrir:()=>abrirInformes() }
+        { icono:'📈', clase:'administrador', titulo:'Informes y reportes cruzados', mod:'inf_reportes', desc:'Elige qué cruzar, filtra, agrupa y ordena; ponle título y notas, y descárgalo en PDF o Excel.', abrir:()=>abrirInformes() },
+      { icono:'📑', clase:'administrador', titulo:'Informe ejecutivo', mod:'inf_ejecutivo', desc:'Arma el informe con las cifras reales, con gráficos y comentarios, y descárgalo en PDF, Word o diapositivas.', abrir:()=>abrirInformeEjecutivo() }
       ] },
     { id:'comunicacion', icono:'✉️', clase:'empresa', titulo:'Comunicación',
       desc:'Mensajes dentro de la plataforma y los correos que envía.',
