@@ -12,11 +12,17 @@ const IEX_NOVEDADES = ['Datos generales del estudiante configurables: el adminis
 const IEX_SEGURIDAD = ['Acceso por rol y permisos: cada pantalla y cada acción del personal exige un permiso.', 'Datos protegidos en la base: las tablas sensibles no se consultan desde la página; todo pasa por funciones del servidor.',
   'Auditoría: cada cambio importante queda registrado con quién, cuándo y con el motivo; el registro no se puede modificar.', 'Firmas y claves: las vistas de solo lectura nunca envían las imágenes de las firmas ni contraseñas.',
   'Plazo de notas de las empresas: califican del 27 al 2 de cada mes; fuera de ese plazo el sistema rechaza el guardado y lo informa.'];
-let IEX = { datos: null, T: {}, hist: [], vistoId: null, cargando: false };
+let IEX = { datos: null, T: {}, hist: [], vistoId: null, cargando: false, rango: null };
+const iexHoy = () => new Date().toLocaleDateString('en-CA', { timeZone:'America/Bogota' });
+function iexSumaDias(iso, n){ const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function iexFechaCorta(iso){ return iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('es-CO', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' }) : ''; }
+function iexPeriodoTxt(d){ const p = d && d.periodo; return p ? 'del ' + iexFechaCorta(p.desde) + ' al ' + iexFechaCorta(p.hasta) : ''; }
+function iexDelta(a, b){ if(b == null) return ''; if(!b) return a ? 'antes: 0' : 'sin cambio (0)'; const c = Math.round((a - b) / b * 100); return (c > 0 ? '▲ ' : c < 0 ? '▼ ' : '= ') + Math.abs(c) + ' % frente al período anterior (' + iexN(b) + ')'; }
 
 const iexE = t => String(t == null ? '' : t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iexN = n => Number(n || 0).toLocaleString('es-CO');
 const iexP = (a, b) => b > 0 ? Math.round(a / b * 100) : 0;
+function iexSub(d){ const p = iexPeriodoTxt(d); return (p ? 'Período ' + p + ' · ' : '') + 'cifras actuales al ' + iexFecha(d.generado_en); }
 const iexLineas = t => String(t || '').split('\n').map(x=>x.trim()).filter(Boolean);
 function iexFecha(iso, conHora){
   const d = iso ? new Date(iso) : new Date();
@@ -58,7 +64,7 @@ function iexSvgLine(labels, series, o){
 
 /* ---------------- Modelo del informe (lo usan la pantalla, el PDF, Word y las diapositivas) ---------------- */
 function iexModelo(d, hist){
-  const e = d.estudiantes, so = d.solicitudes, em = d.empresas, co = d.contrato, se = d.seguimiento, ac = d.actividad, fu = d.funciones;
+  const e = d.estudiantes, so = d.solicitudes, em = d.empresas, co = d.contrato, se = d.seguimiento, ac = d.actividad, fu = d.funciones, pr = d.periodo, per = iexPeriodoTxt(d), mov = ac.auditoria_periodo != null ? ac.auditoria_periodo : ac.auditoria_30d;
   const est = k => (so.por_estado.find(x=>x.k === k) || { v:0 }).v;
   const sol = so.por_estado.map(x=>({ k: IEX_EST[x.k] || (x.k.charAt(0).toUpperCase() + x.k.slice(1)), v: x.v }));
   const secs = [], push = s => secs.push(s);
@@ -79,9 +85,14 @@ function iexModelo(d, hist){
   push({ id:'contrato', eyebrow:'Contrato de aprendizaje', title:`Contrato de aprendizaje: ${iexN(co.inscritos)} inscritos y ${iexN(co.procesos_activos)} procesos activos`,
     chart:{ kind:'bars', items:[{ k:'Estudiantes inscritos', v:co.inscritos }, { k:'Inscritos aptos', v:co.aptos }, { k:'Procesos activos con empresa', v:co.procesos_activos }, { k:'Contratados', v:co.contratados }], resalta:3 },
     kpis:[{ n:iexN(co.empresas), l:'empresas de contrato de aprendizaje' }, { n:iexN(co.contratos_por_revisar), l:'contratos firmados por revisar' }] });
-  push({ id:'actividad', eyebrow:'Uso de la plataforma', title:`${iexN(ac.auditoria_30d)} movimientos registrados en los últimos 30 días`,
+  if(pr){ const cr = pr.por_estado_creadas.map(x=>({ k: IEX_EST[x.k] || x.k, v: x.v }));
+    push({ id:'periodo', eyebrow:'Movimiento del período', title:`En el período se crearon ${iexN(pr.solicitudes_creadas)} solicitudes y se aprobaron ${iexN(pr.solicitudes_aprobadas)}`,
+      kpis:[{ n:iexN(pr.solicitudes_creadas), l:'solicitudes creadas · ' + iexDelta(pr.solicitudes_creadas, pr.ant_solicitudes_creadas) }, { n:iexN(pr.solicitudes_aprobadas), l:'solicitudes aprobadas · ' + iexDelta(pr.solicitudes_aprobadas, pr.ant_solicitudes_aprobadas) },
+        { n:iexN(pr.solicitudes_devueltas), l:'devueltas al estudiante' }, { n:iexN(pr.accesos_nuevos), l:'solicitudes de acceso nuevas · ' + iexDelta(pr.accesos_nuevos, pr.ant_accesos_nuevos) }],
+      chart: cr.length ? { kind:'bars', items:cr, labelW:340 } : null, nota:'Período ' + per + ' (' + pr.dias + ' días), comparado con el período anterior de igual duración. La gráfica muestra en qué estado están hoy las solicitudes creadas en el período.' }); }
+  push({ id:'actividad', eyebrow:'Uso de la plataforma', title:`${iexN(mov)} movimientos registrados ${pr ? 'en el período' : 'en los últimos 30 días'}`,
     chart:{ kind:'line', labels:ac.por_dia.map(x=>x.k.slice(8) + '/' + x.k.slice(5, 7)), series:[{ name:'Movimientos por día', values:ac.por_dia.map(x=>x.v) }], leyenda:false },
-    kpis:[{ n:iexN(se.visitas_activas), l:'estudiantes con visita activa' }, { n:iexN(se.inasistencias_pendientes), l:'inasistencias por resolver' }] });
+    kpis:[{ n:iexN(se.visitas_activas), l:'estudiantes con visita activa (hoy)' }, { n:iexN(se.inasistencias_pendientes), l:'inasistencias por resolver (hoy)' }].concat(pr ? [{ n:iexN(mov), l:'movimientos · ' + iexDelta(mov, pr.ant_auditoria) }] : []) });
   const h = (hist || []).slice().sort((a, b)=>new Date(a.creado) - new Date(b.creado)).map(x=>({ f:x.creado, e:x.estudiantes, m:x.con_modalidad, s:x.solicitudes, a:x.asignados }));
   if(!IEX.vistoId) h.push({ f:d.generado_en, e:e.total, m:e.con_modalidad, s:so.total, a:em.asignados });
   if(h.length >= 2) push({ id:'evolucion', eyebrow:'Evolución', title:`Así han cambiado las cifras entre ${h.length} informes guardados`,
@@ -89,7 +100,7 @@ function iexModelo(d, hist){
   const novedades = iexLineas(iexTxt('novedades', IEX_NOVEDADES.join('\n')));
   push({ id:'novedades', eyebrow:'Novedades y funciones', title:`${fu.instaladas} de ${fu.total} funciones clave están instaladas`, kpis:[{ n:`${fu.instaladas} de ${fu.total}`, l:'funciones clave instaladas' }], bullets:novedades, editable:'novedades', defecto:IEX_NOVEDADES.join('\n'),
     nota: fu.faltan.length ? 'Falta instalar: ' + fu.faltan.join('; ') + '.' : '' });
-  push({ id:'seguridad', eyebrow:'Seguridad y control', title:`Cada cambio queda protegido y registrado: ${iexN(ac.auditoria_30d)} movimientos en 30 días`, bullets:iexLineas(iexTxt('seguridad', IEX_SEGURIDAD.join('\n'))), editable:'seguridad', defecto:IEX_SEGURIDAD.join('\n') });
+  push({ id:'seguridad', eyebrow:'Seguridad y control', title:`Cada cambio queda protegido y registrado: ${iexN(mov)} movimientos ${pr ? 'en el período' : 'en 30 días'}`, bullets:iexLineas(iexTxt('seguridad', IEX_SEGURIDAD.join('\n'))), editable:'seguridad', defecto:IEX_SEGURIDAD.join('\n') });
   const pend = [];
   if(e.sin_sede) pend.push(`${iexN(e.sin_sede)} estudiantes (${iexP(e.sin_sede, e.total)} %) sin sede registrada.`);
   if(e.sede_fuera_catalogo) pend.push(`${iexN(e.sede_fuera_catalogo)} estudiantes con una sede escrita fuera de las sedes oficiales.`);
@@ -130,14 +141,37 @@ async function abrirInformeEjecutivo(){
       <button class="ghost" onclick="iexExportar('word')">📝 Word</button>
       <button class="ghost" onclick="iexExportar('diapositivas')">📊 Diapositivas</button></div>
       <p class="helptext" style="margin:8px 0 0;">En PDF se abre la ventana de impresión: elige <b>«Guardar como PDF»</b> como destino. Word y diapositivas se descargan como archivos que puedes seguir editando.</p></div>
+    <div class="card"><div class="section-bar deep">Período del informe</div>
+      <p class="helptext" style="margin:6px 0;">Elige las fechas: se filtran las <b>solicitudes, aprobaciones, solicitudes de acceso y movimientos</b> de ese período, comparados con el período anterior de igual duración. Las cifras de estudiantes, empresas, cupos y sedes son siempre las <b>de hoy</b>; por eso guarda un informe cada vez que lo presentes: así podrás compararlos después.</p>
+      <div class="field-row"><div class="field"><label for="iexDesde">Desde</label><input type="date" id="iexDesde"></div><div class="field"><label for="iexHasta">Hasta</label><input type="date" id="iexHasta"></div></div>
+      <div class="actions-row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;"><button class="primary" onclick="iexAplicarRango()">Aplicar fechas</button>
+        <button class="ghost" onclick="iexRapido('7')">Últimos 7 días</button><button class="ghost" onclick="iexRapido('30')">Últimos 30 días</button><button class="ghost" onclick="iexRapido('90')">Últimos 90 días</button>
+        <button class="ghost" onclick="iexRapido('mes')">Este mes</button><button class="ghost" onclick="iexRapido('mesant')">Mes anterior</button><button class="ghost" onclick="iexRapido('anio')">Este año</button></div></div>
     <div id="iexEstado"></div><div id="iexHist" class="card"></div><div id="iexCuerpo"></div>`;
   showScreen('screen-admin-informe-ejecutivo');
   await iexCargar();
 }
+function iexRapido(k){
+  const h = iexHoy(), y = h.slice(0, 4), m = h.slice(0, 7);
+  let d = iexSumaDias(h, -29), a = h;
+  if(k === '7') d = iexSumaDias(h, -6); else if(k === '90') d = iexSumaDias(h, -89); else if(k === 'mes') d = m + '-01';
+  else if(k === 'mesant'){ const f = new Date(m + '-01T12:00:00Z'); f.setUTCMonth(f.getUTCMonth() - 1); d = f.toISOString().slice(0, 10); a = iexSumaDias(m + '-01', -1); }
+  else if(k === 'anio') d = y + '-01-01';
+  IEX.rango = { desde: d, hasta: a }; IEX.T.subtitulo = ''; iexCargar();
+}
+function iexAplicarRango(){
+  const d = document.getElementById('iexDesde').value, a = document.getElementById('iexHasta').value;
+  if(!d || !a){ toast('Elige la fecha inicial y la final.', true); return; }
+  if(d > a){ toast('La fecha inicial no puede ser posterior a la final.', true); return; }
+  if(a > iexHoy()){ toast('La fecha final no puede ser posterior a hoy.', true); return; }
+  if((new Date(a) - new Date(d)) / 864e5 > 365){ toast('El período no puede superar 366 días.', true); return; }
+  IEX.rango = { desde: d, hasta: a }; IEX.T.subtitulo = ''; iexCargar();
+}
 async function iexCargar(){
   const c = document.getElementById('iexCuerpo'); if(!c) return;
   IEX.vistoId = null; c.innerHTML = '<p style="color:var(--muted)">Calculando las cifras…</p>';
-  const [a, b] = await Promise.all([sb.rpc('admin_informe_ejecutivo'), sb.rpc('admin_informe_historial')]);
+  if(!IEX.rango){ const h = iexHoy(); IEX.rango = { desde: iexSumaDias(h, -29), hasta: h }; }
+  const [a, b] = await Promise.all([sb.rpc('admin_informe_ejecutivo', { p_desde: IEX.rango.desde, p_hasta: IEX.rango.hasta }), sb.rpc('admin_informe_historial')]);
   if(a.error){ c.innerHTML = '<p style="color:var(--danger)">' + iexE(a.error.message) + ' (¿ejecutaste informe-ejecutivo-app-etapa150.sql?)</p>'; return; }
   IEX.datos = a.data; IEX.hist = (b && b.data) || []; iexPintar();
 }
@@ -146,6 +180,8 @@ function iexPintar(){
   const est = document.getElementById('iexEstado');
   if(est) est.innerHTML = IEX.vistoId ? `<div class="note-box">📂 Estás viendo un <b>informe guardado</b>. Para guardar uno nuevo vuelve a <b>«Cifras de hoy»</b>.</div>` : '';
   const bg = document.getElementById('iexBtnGuardar'); if(bg) bg.disabled = !!IEX.vistoId;
+  const pd = d.periodo, i1 = document.getElementById('iexDesde'), i2 = document.getElementById('iexHasta');
+  if(pd && i1 && i2){ i1.value = pd.desde; i2.value = pd.hasta; i2.max = iexHoy(); i1.max = iexHoy(); }
   const h = document.getElementById('iexHist');
   if(h) h.innerHTML = '<div class="section-bar deep">Informes guardados</div>' + (IEX.hist.length ? '<div class="cupos-wrap"><table class="cupos-table aud-tabla"><thead><tr><th>Fecha</th><th>Título</th><th>Estudiantes</th><th>Solicitudes</th><th></th></tr></thead><tbody>' +
     IEX.hist.map(x=>`<tr><td class="aud-nw">${iexE(iexFecha(x.creado))}</td><td><b>${iexE(x.titulo)}</b><div class="aud-ref">${iexE(x.creado_por)}</div></td><td>${iexN(x.estudiantes)}</td><td>${iexN(x.solicitudes)}</td>
@@ -153,7 +189,7 @@ function iexPintar(){
     : '<p class="helptext" style="margin:8px 0;">Todavía no has guardado ningún informe. Al guardar el primero y el segundo, aparece una gráfica de evolución.</p>');
   const secs = iexModelo(d, IEX.hist);
   let html = `<div class="card"><div class="field-row"><div class="field"><label for="iexTitulo">Título del informe</label><input id="iexTitulo" maxlength="160" value="${iexE(iexTxt('titulo', 'Informe ejecutivo: plataforma de planillas de prácticas Campoalto'))}" oninput="IEX.T.titulo=this.value"></div>
-    <div class="field"><label for="iexSub">Subtítulo</label><input id="iexSub" maxlength="200" value="${iexE(iexTxt('subtitulo', 'Cifras al ' + iexFecha(d.generado_en)))}" oninput="IEX.T.subtitulo=this.value"></div></div>
+    <div class="field"><label for="iexSub">Subtítulo</label><input id="iexSub" maxlength="200" value="${iexE(iexTxt('subtitulo', iexSub(d)))}" oninput="IEX.T.subtitulo=this.value"></div></div>
     <p class="helptext" style="margin:0;">Cifras calculadas el ${iexE(iexFecha(d.generado_en, true))}.</p></div>`;
   secs.forEach(s=>{ html += iexTarjeta(s); });
   c.innerHTML = html;
@@ -175,14 +211,14 @@ function iexTarjeta(s){
 async function iexGuardar(){
   if(IEX.vistoId) return;
   const t = (IEX.T.titulo || document.getElementById('iexTitulo').value || '').trim();
-  const { error } = await sb.rpc('admin_informe_guardar', { p_titulo: t, p_textos: IEX.T });
+  const { error } = await sb.rpc('admin_informe_guardar', { p_titulo: t, p_textos: IEX.T, p_desde: IEX.rango.desde, p_hasta: IEX.rango.hasta });
   if(error){ toast(error.message, true); return; }
   toast('Informe guardado.'); await iexCargar();
 }
 async function iexAbrirGuardado(id){
   const { data, error } = await sb.rpc('admin_informe_leer', { p_id: id });
   if(error){ toast(error.message, true); return; }
-  IEX.datos = data.datos; IEX.T = data.textos || {}; IEX.vistoId = data.id; iexPintar(); window.scrollTo({ top:0, behavior:'smooth' });
+  IEX.datos = data.datos; IEX.T = data.textos || {}; IEX.vistoId = data.id; if(data.datos.periodo) IEX.rango = { desde: data.datos.periodo.desde, hasta: data.datos.periodo.hasta }; iexPintar(); window.scrollTo({ top:0, behavior:'smooth' });
 }
 async function iexEliminar(id){
   if(!confirm('¿Eliminar este informe guardado? No se puede deshacer.')) return;
@@ -211,7 +247,7 @@ async function iexExportar(fmt){
   if(!IEX.datos){ toast('Espera a que carguen las cifras.', true); return; }
   const { error } = await sb.rpc('admin_informe_registrar', { p_accion: fmt === 'pdf' ? 'pdf' : fmt === 'word' ? 'word' : 'diapositivas' });
   if(error){ toast(error.message, true); return; }
-  const secs = iexModelo(IEX.datos, IEX.hist), meta = { titulo: iexTxt('titulo', 'Informe ejecutivo: plataforma de planillas de prácticas Campoalto'), sub: iexTxt('subtitulo', 'Cifras al ' + iexFecha(IEX.datos.generado_en)) };
+  const secs = iexModelo(IEX.datos, IEX.hist), meta = { titulo: iexTxt('titulo', 'Informe ejecutivo: plataforma de planillas de prácticas Campoalto'), sub: iexTxt('subtitulo', iexSub(IEX.datos)) };
   try{
     toast(fmt === 'pdf' ? 'Preparando el PDF…' : 'Preparando el archivo…');
     if(fmt === 'pdf') iexPdf(secs, meta); else if(fmt === 'word'){ await iexCargarLib('docx'); await iexWord(secs, meta); } else { await iexCargarLib('pptx'); await iexPptx(secs, meta); }
