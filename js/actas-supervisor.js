@@ -29,16 +29,25 @@
     filas = a.data || []; ests = (b && b.data) || [];
     c.innerHTML = '<div class="section-bar deep">Creación de acta</div>' +
       '<p class="helptext" style="text-align:justify;">Acta de comité (PE-SGI-F-015) de los estudiantes que visitas o ya visitaste: la diligencias, la firman en pantalla la empresa y los participantes (o subes el PDF escaneado) y queda archivada con las planillas del estudiante.</p>' +
-      (ests.length ? '<div class="actions-row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;"><select id="aspEst" aria-label="Estudiante">' + ests.map(e=>'<option value="' + esc(e.documento) + '">' + esc(e.nombre || e.documento) + ' · ' + esc(e.documento) + (e.activa ? '' : ' (visitado)') + '</option>').join('') + '</select><button class="primary" onclick="aspNueva()">+ Crear acta</button></div>'
+      (ests.length ? '<div class="field"><label for="aspBuscar">Buscar estudiante por número de documento o nombre</label><input type="search" id="aspBuscar" maxlength="60" autocomplete="off" inputmode="search" placeholder="Escribe el documento o el nombre" oninput="aspFiltrar()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();aspNueva();}"></div>' +
+        '<div class="actions-row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;"><select id="aspEst" aria-label="Estudiante"></select><button class="primary" onclick="aspNueva()">+ Crear acta</button></div><div id="aspFiltroMsg" class="aud-ref" style="margin-top:4px;"></div>'
         : '<p style="color:var(--muted);font-size:13.5px;">Cuando tengas estudiantes asignados podrás crear sus actas aquí.</p>') +
       (filas.length ? '<div class="cupos-wrap" style="margin-top:10px;"><table class="cupos-table"><thead><tr><th>N.º</th><th>Fecha</th><th>Estudiante</th><th>Estado</th><th></th></tr></thead><tbody>' +
         filas.map(f=>'<tr><td>' + esc(f.numero || '—') + '</td><td class="aud-nw">' + esc(asisFechaCorta(f.fecha)) + '</td><td><b>' + esc(f.estudiante) + '</b><br><span class="aud-ref">Doc. ' + esc(f.documento) + '</span></td>' +
           '<td><span class="cor-est ' + (f.estado === 'firmada' ? 'cor-enviado' : 'cor-pendiente') + '">' + (f.estado === 'firmada' ? 'Firmada' : 'Borrador') + '</span></td>' +
           '<td class="aud-nw">' + (f.estado === 'borrador' ? '<button class="ghost" onclick="aspAbrir(\'' + esc(f.id) + '\')">Abrir</button> <button class="ghost" style="color:var(--danger);" onclick="aspEliminar(\'' + esc(f.id) + '\')">Eliminar</button>'
             : '<button class="ghost" onclick="acVer(\'' + esc(f.id) + '\')">Ver PDF</button>') + '</td></tr>').join('') + '</tbody></table></div>' : '');
+    aspFiltrar();
   }
+  const norm = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  window.aspFiltrar = function(){
+    const sel = document.getElementById('aspEst'), q = norm((document.getElementById('aspBuscar') || {}).value).trim(), msg = document.getElementById('aspFiltroMsg'); if(!sel) return;
+    const ok = ests.filter(e=>!q || norm(e.documento).indexOf(q) >= 0 || norm(e.nombre).indexOf(q) >= 0);
+    sel.innerHTML = ok.map(e=>'<option value="' + esc(e.documento) + '">' + esc(e.nombre || e.documento) + ' · ' + esc(e.documento) + (e.activa ? '' : ' (visitado)') + '</option>').join('');
+    if(msg) msg.textContent = ok.length ? (q ? ok.length + ' estudiante(s) encontrado(s).' : '') : 'No hay estudiantes con ese documento o nombre entre los que tienes asignados o ya visitaste.';
+  };
   async function preparar(){ try{ await cargarLibs('pdflib'); }catch(e){ toast('No cargó el generador de PDF. Revisa tu conexión y recarga.', true); } }
-  window.aspNueva = async function(){ const d = (document.getElementById('aspEst') || {}).value; if(!d) return; await preparar(); acEditar(null, d); };
+  window.aspNueva = async function(){ const d = (document.getElementById('aspEst') || {}).value; if(!d){ toast('Busca y elige un estudiante.', true); return; } await preparar(); acEditar(null, d); };
   window.aspAbrir = async function(id){ await preparar(); acEditar(id); };
   window.aspEliminar = async function(id){
     if(!confirm('¿Eliminar este borrador de acta?')) return;
