@@ -101,7 +101,7 @@ async function egEditar(doc){
     : `<div class="field"><label>${et}</label><input id="eg-${k}" maxlength="${k === 'correo' ? 120 : 80}" value="${esc(data[k] || '')}"></div>`;
   m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:640px;">
     <h3 style="margin:0 0 4px;">Modificar estudiante</h3>
-    <p class="helptext" style="margin:0 0 10px;">Documento <b>${esc(doc)}</b> (el documento no se puede cambiar). La planilla y las notas no se tocan.</p>
+    <p class="helptext" style="margin:0 0 10px;">Documento <b>${esc(doc)}</b> · <a href="#" onclick="egCorregirDoc('${esc(doc)}');return false;" style="font-size:13px;">✏️ Corregir documento</a>. La planilla y las notas no se tocan.</p>
     <div class="field-row">${campo(['apellidos','Apellidos *'])}${campo(['nombres','Nombres *'])}${egCfg.map(c=>egCampoCfg(c, campo, mods, data)).join('')}
       <div class="field"><label>N.º de rotación</label><select id="eg-rotacion"></select><div class="aud-ref" id="eg-rot-nota"></div></div></div>
     <div id="egMsg" style="margin-top:8px;font-size:13px;"></div>
@@ -109,6 +109,38 @@ async function egEditar(doc){
       <button class="primary" id="egGuardar" onclick="egGuardar('${esc(doc)}')">Guardar cambios</button></div></div>`;
   document.body.appendChild(m);
   egRotOpc();
+}
+/* Corregir el documento de identidad (cuando se digitó mal). Todo lo del estudiante pasa al documento nuevo; su contraseña no cambia. */
+function egCorregirDoc(doc){
+  const prev = document.getElementById('egDocModal'); if(prev) prev.remove();
+  const m = document.createElement('div'); m.id = 'egDocModal'; m.className = 'cor-modal';
+  m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:520px;">
+    <h3 style="margin:0 0 4px;">Corregir documento de identidad</h3>
+    <p class="helptext" style="margin:0 0 8px;"><b>${esc(egNombre(doc) || '')}</b> · documento actual <b>${esc(doc)}</b></p>
+    <div class="note-box" style="margin:0 0 8px;">Todo lo del estudiante (planilla, solicitudes, documentos, empresa, visitas, actas, notas) pasa al documento nuevo. Entra con el <b>documento nuevo y la misma contraseña</b>; si tiene la sesión abierta, se cierra.</div>
+    <div class="field"><label for="egDocNuevo">Documento correcto *</label><input id="egDocNuevo" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Solo números (o letras si es otro tipo de documento)"></div>
+    <div class="field"><label for="egDocNuevo2">Escríbelo otra vez *</label><input id="egDocNuevo2" maxlength="20" autocomplete="off"></div>
+    <div class="field"><label for="egDocMotivo">Motivo *</label><input id="egDocMotivo" maxlength="200" placeholder="Ejemplo: el estudiante digitó mal su documento al registrarse"></div>
+    <div id="egDocMsg" style="margin-top:6px;font-size:13px;"></div>
+    <div class="actions-row" style="justify-content:flex-end;margin-top:10px;"><button class="ghost" onclick="document.getElementById('egDocModal').remove()">Cancelar</button>
+      <button class="primary" id="egDocOk" onclick="egCorregirDocOk('${esc(doc)}')">Corregir documento</button></div></div>`;
+  document.body.appendChild(m); document.getElementById('egDocNuevo').focus();
+}
+async function egCorregirDocOk(doc){
+  const v = id => document.getElementById(id).value.trim(), msg = document.getElementById('egDocMsg'), nuevo = v('egDocNuevo');
+  const err = t => { msg.innerHTML = '<span style="color:var(--danger)">' + esc(t) + '</span>'; };
+  if(!nuevo) return err('Escribe el documento correcto.');
+  if(!/^[0-9A-Za-z]{3,20}$/.test(nuevo)) return err('Solo letras y números (3 a 20), sin espacios ni puntos.');
+  if(nuevo === doc) return err('El documento nuevo es igual al actual.');
+  if(nuevo !== v('egDocNuevo2')) return err('Los dos documentos no coinciden.');
+  if(v('egDocMotivo').length < 5) return err('Escribe el motivo de la corrección.');
+  if(!confirm('¿Cambiar el documento ' + doc + ' por ' + nuevo + '?\n\nEl estudiante deberá entrar con el documento nuevo.')) return;
+  const b = document.getElementById('egDocOk'); b.disabled = true;
+  const { error } = await sb.rpc('admin_estudiante_corregir_documento', { p_documento: doc, p_nuevo: nuevo, p_motivo: v('egDocMotivo') });
+  b.disabled = false;
+  if(error) return err(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste corregir-documento-etapa153.sql?)' : ''));
+  document.getElementById('egDocModal').remove(); const g = document.getElementById('egModal'); if(g) g.remove();
+  toast('Documento corregido: ' + nuevo); if(typeof dgInvalidar === 'function') dgInvalidar(); renderAdminList();
 }
 // Rotación: las opciones dependen de las rotaciones de la modalidad elegida (el servidor lo vuelve a validar)
 let egRotMap = {}, egRot0 = 1;
