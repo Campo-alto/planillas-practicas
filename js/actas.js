@@ -4,11 +4,25 @@
    Al quedar firmada se archiva junto a las planillas del estudiante y se envía por correo al estudiante y a la empresa.
    Requiere actas-comite-etapa32.sql. El PDF se genera en el navegador con pdf-lib. */
 let acFilas = [], acActual = null, acPartes = [], acComp = [];
+/* Modo supervisor: la misma pantalla de edición y firmas, pero llamando a las funciones del supervisor (sup_acta_*, con su sesión),
+   que solo permiten actas de los estudiantes que visita y solo las suyas. */
+const acSupMode = () => typeof state !== 'undefined' && state && state.role === 'supervisor';
+function acRpc(op, args){
+  if(acSupMode()) return sb.rpc('sup_acta_' + op, Object.assign({ p_token: state.token }, args || {}));
+  return sb.rpc('admin_acta_' + op, args || {});
+}
+function acVolver(){ return acSupMode() ? aspVolver() : abrirActas(); }
+function acPant(id){
+  if(typeof spaPantalla === 'function') return spaPantalla(id);
+  let el = document.getElementById(id);
+  if(!el){ const ref = document.getElementById('screen-lookup'); if(!ref) return null; el = document.createElement('div'); el.className = 'screen'; el.id = id; ref.parentNode.appendChild(el); }
+  return el;
+}
 
 /* ---------------- Lista (administración) ---------------- */
 async function abrirActas(){
   if(!requireSupabase()) return;
-  const el = spaPantalla('screen-admin-actas'); if(!el) return;
+  const el = acPant('screen-admin-actas'); if(!el) return;
   el.innerHTML = `<button class="linkbtn" onclick="showScreen('screen-admin-hub')">← Volver al panel</button>
     <h2 style="margin:12px 0 4px;">Actas de comité</h2>
     <p class="helptext" style="text-align:justify;">Acta para los casos especiales de un estudiante (distintos de las visitas). La firman la <b>empresa</b> y todos los <b>participantes</b> (en pantalla o con el PDF escaneado); al quedar firmada se <b>envía al correo del estudiante y de la empresa</b> y queda <b>archivada con sus planillas</b>.</p>
@@ -32,26 +46,27 @@ async function acCargar(){
       <td class="aud-nw">${f.estado === 'borrador' ? `<button class="ghost" onclick="acEditar('${f.id}')">Abrir</button> <button class="danger" onclick="acEliminar('${f.id}')">Eliminar</button>`
         : `<button class="ghost" onclick="acVer('${f.id}')">Ver PDF</button> <button class="primary" onclick="acEnviar('${f.id}')">${f.enviada_en ? 'Reenviar' : 'Enviar'}</button>`}</td></tr>`).join('') + '</tbody></table></div>';
 }
-function acVer(id){ return spaVisorPdf('Acta de comité', ()=>sb.rpc('admin_acta_pdf', { p_id: id })); }
+function acVer(id){ return spaVisorPdf('Acta de comité', ()=>acRpc('pdf', { p_id: id })); }
 async function acEliminar(id){
   if(!confirm('¿Eliminar este borrador?')) return;
-  const { error } = await sb.rpc('admin_acta_eliminar', { p_id: id }); if(error){ toast(error.message, true); return; }
+  const { error } = await acRpc('eliminar', { p_id: id }); if(error){ toast(error.message, true); return; }
   toast('Borrador eliminado'); acCargar();
 }
 
 /* ---------------- Editor ---------------- */
 const acV = id => { const e = document.getElementById(id); return e ? e.value : ''; };
-async function acEditar(id){
+async function acEditar(id, docIni){
   if(!requireSupabase()) return;
-  const el = spaPantalla('screen-admin-acta'); if(!el) return;
+  const el = acPant('screen-admin-acta'); if(!el) return;
   let d = null;
-  if(id){ const r = await sb.rpc('admin_acta_get', { p_id: id }); if(r.error){ toast(r.error.message, true); return; } d = r.data; }
+  if(id){ const r = await acRpc('get', { p_id: id }); if(r.error){ toast(r.error.message, true); return; } d = r.data; }
   const a = d ? d.acta : { documento:'', numero:'', fecha:asisHoy(0), lugar:'', nombre_comite:'', presidente:'', lider:'', secretario:'', objetivo:'', hora_inicio:'', hora_fin:'', actividades:'', desarrollo:'', compromisos:[], empresa_nombre:'', empresa_correo:'' };
+  if(!d && docIni) a.documento = docIni;
   acActual = { id: id || null, estudiante: d ? d.estudiante : null };
   acPartes = d && d.participantes.length ? d.participantes.map(p=>({ nombre:p.nombre, cargo:p.cargo, es_empresa:p.es_empresa, firma:'' })) : [{ nombre:'', cargo:'', es_empresa:false, firma:'' }, { nombre:'', cargo:'Representante de la empresa', es_empresa:true, firma:'' }];
   acComp = (a.compromisos || []).length ? a.compromisos.map(c=>Object.assign({}, c)) : [{ actividad:'', responsable:'', fecha:'' }];
   const f = (k, et, tipo, ph)=>`<div class="field"><label>${et}</label><input id="ac-${k}" type="${tipo || 'text'}" maxlength="200" value="${esc(a[k] || '')}" placeholder="${ph || ''}"></div>`;
-  el.innerHTML = `<button class="linkbtn" onclick="abrirActas()">← Volver a las actas</button>
+  el.innerHTML = `<button class="linkbtn" onclick="acVolver()">← Volver a las actas</button>
     <h2 style="margin:12px 0 4px;">${id ? 'Acta de comité' : 'Nueva acta de comité'}</h2>
     <div class="card"><div class="section-bar deep">Estudiante y empresa</div>
       <div class="field-row"><div class="field"><label>Documento del estudiante *</label><span style="display:flex;gap:6px;"><input id="ac-documento" maxlength="30" value="${esc(a.documento)}"><button class="ghost" onclick="acBuscarEst()">Buscar</button></span></div>
@@ -70,6 +85,7 @@ async function acEditar(id){
     <div class="card"><div class="actions-row" style="justify-content:flex-start;"><button class="ghost" onclick="acGuardar()">💾 Guardar borrador</button><button class="primary" onclick="acIrAFirmas()">✍ Pasar a las firmas</button></div><span id="acMsg"></span></div>
     <div id="acFirmas"></div>`;
   showScreen('screen-admin-acta'); acPintarPartes(); acPintarComp();
+  if(!d && docIni) acBuscarEst();
 }
 function acLeerPartes(){ acPartes = acPartes.map((p,i)=>({ nombre: acV('acpn-' + i), cargo: acV('acpc-' + i), es_empresa: !!(document.getElementById('acpe-' + i) || {}).checked, firma: p.firma || '' })); }
 function acPintarPartes(){
@@ -86,7 +102,7 @@ function acPintarComp(){
 function acAgregarComp(){ acLeerComp(); acComp.push({ actividad:'', responsable:'', fecha:'' }); acPintarComp(); }
 function acQuitarComp(i){ acLeerComp(); acComp.splice(i, 1); acPintarComp(); }
 async function acBuscarEst(){
-  const { data, error } = await sb.rpc('admin_acta_contexto', { p_documento: acV('ac-documento') });
+  const { data, error } = await acRpc('contexto', { p_documento: acV('ac-documento') });
   if(error){ toast(error.message, true); return; }
   acActual.estudiante = data;
   document.getElementById('acEstNombre').innerHTML = esc(data.nombre) + ' · ' + esc(data.correo || 'sin correo') + (data.programa ? ' · ' + esc(data.programa) : '');
@@ -102,7 +118,7 @@ function acDatos(){
 async function acGuardar(conFirmas){
   const msg = document.getElementById('acMsg'); const o = acDatos();
   if(!o.documento){ toast('Escribe el documento del estudiante', true); return null; }
-  const { data, error } = await sb.rpc('admin_acta_guardar', { p_id: acActual.id, p_datos: o });
+  const { data, error } = await acRpc('guardar', { p_id: acActual.id, p_datos: o });
   if(error){ msg.innerHTML = '<span style="color:var(--danger)">' + esc(error.message) + '</span>'; return null; }
   acActual.id = data; if(!conFirmas) { toast('Borrador guardado'); msg.innerHTML = ''; }
   return o;
@@ -136,11 +152,11 @@ async function acFinalizarPantalla(){
   if(sinFirma.length && !confirm('Faltan las firmas de: ' + sinFirma.join(', ') + '.\n¿Generar el acta de todos modos?')) return;
   if(typeof PDFLib === 'undefined'){ toast('No cargó el generador de PDF. Revisa tu conexión y recarga.', true); return; }
   const o = acDatos(); o.participantes = partes;
-  const g = await sb.rpc('admin_acta_guardar', { p_id: acActual.id, p_datos: o }); if(g.error){ toast(g.error.message, true); return; }
+  const g = await acRpc('guardar', { p_id: acActual.id, p_datos: o }); if(g.error){ toast(g.error.message, true); return; }
   try{
     toast('Generando el acta…');
     const bytes = await acGenerarPdf(o);
-    const r = await sb.rpc('admin_acta_finalizar', { p_id: acActual.id, p_origen: 'pantalla', p_nombre: 'acta-comite-' + o.documento + '.pdf', p_base64: acB64(bytes) });
+    const r = await acRpc('finalizar', { p_id: acActual.id, p_origen: 'pantalla', p_nombre: 'acta-comite-' + o.documento + '.pdf', p_base64: acB64(bytes) });
     if(r.error){ toast(r.error.message, true); return; }
     toast('Acta firmada y archivada'); await acEnviar(acActual.id, true);
   }catch(e){ console.error(e); toast('No se pudo generar el acta: ' + e.message, true); }
@@ -151,14 +167,15 @@ async function acFinalizarEscaneada(){
   if(!/\.pdf$/i.test(f.name) || f.size > 8 * 1048576){ toast('Debe ser un PDF de máximo 8 MB', true); return; }
   const o = await acGuardar(true); if(!o) return;
   const b64 = await asisLeerB64(f);
-  const r = await sb.rpc('admin_acta_finalizar', { p_id: acActual.id, p_origen: 'escaneada', p_nombre: f.name, p_base64: b64 });
+  const r = await acRpc('finalizar', { p_id: acActual.id, p_origen: 'escaneada', p_nombre: f.name, p_base64: b64 });
   if(r.error){ toast(r.error.message, true); return; }
   toast('Acta archivada'); await acEnviar(acActual.id, true);
 }
 
 /* ---------------- Envío por correo (estudiante y empresa) ---------------- */
 async function acEnviar(id, volverALista){
-  const g = await sb.rpc('admin_acta_get', { p_id: id }); if(g.error){ toast(g.error.message, true); return; }
+  if(acSupMode()){ toast('Acta archivada. El estudiante y su empresa la ven con las planillas.'); acVolver(); return; }
+  const g = await acRpc('get', { p_id: id }); if(g.error){ toast(g.error.message, true); return; }
   const a = g.data.acta, st = g.data.estudiante;
   const dest = [];
   const add = (c, quien)=>{ c = String(c || '').trim().toLowerCase(); if(c && corEmailOk(c) && !dest.some(d=>d.to === c)) dest.push({ to:c, quien }); };
@@ -166,13 +183,13 @@ async function acEnviar(id, volverALista){
   if(!dest.length){ toast('El estudiante y la empresa no tienen correo registrado. Corrígelos en el acta (ábrela desde el borrador) o en su ficha.', true); if(volverALista) abrirActas(); return; }
   const faltan = [!corEmailOk(st.correo) ? 'el estudiante' : '', !corEmailOk(a.empresa_correo) ? 'la empresa' : ''].filter(Boolean);
   if(!confirm('Se enviará el acta firmada a:\n• ' + dest.map(d=>d.to + ' (' + d.quien + ')').join('\n• ') + (faltan.length ? '\n\n(Sin correo válido: ' + faltan.join(' y ') + ')' : '') + '\n\n¿Enviar ahora?')){ if(volverALista) abrirActas(); return; }
-  const p = await sb.rpc('admin_acta_pdf', { p_id: id }); if(p.error){ toast(p.error.message, true); return; }
+  const p = await acRpc('pdf', { p_id: id }); if(p.error){ toast(p.error.message, true); return; }
   const asunto = 'Acta de comité' + (a.numero ? ' N.º ' + a.numero : '') + ' - ' + (st.nombre || a.documento);
   const items = dest.map(d=>({ to:d.to, asunto, texto:'Cordial saludo,\n\nAdjuntamos el acta de comité' + (a.nombre_comite ? ' «' + a.nombre_comite + '»' : '') + ' del ' + asisFechaCorta(a.fecha) + ', relacionada con ' + (st.nombre || 'el estudiante') + ', firmada por los participantes.\n\nPolitécnico Campoalto' }));
   try{
     const r = await correoEnviarItems('carta', items, { nombre: 'acta-comite-' + a.documento + '.pdf', base64: p.data.base64 });
     if(r.errores.length){ toast('Algunos correos no salieron: ' + (r.errores[0].error || ''), true); }
-    if(r.enviados){ await sb.rpc('admin_acta_enviada', { p_id: id, p_a: dest.map(d=>d.to).join(', ') }); toast('Acta enviada a ' + r.enviados + ' destinatario(s)'); }
+    if(r.enviados){ await acRpc('enviada', { p_id: id, p_a: dest.map(d=>d.to).join(', ') }); toast('Acta enviada a ' + r.enviados + ' destinatario(s)'); }
   }catch(e){ toast('No se pudo enviar: ' + e.message, true); }
   if(volverALista) abrirActas(); else acCargar();
 }
