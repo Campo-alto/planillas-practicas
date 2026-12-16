@@ -9,7 +9,7 @@ let cartaFirmaCache = null, cartaFirmaImg = '';
 async function cartaFirmaCargar(forzar){
   if(cartaFirmaCache && !forzar) return cartaFirmaCache;
   try{
-    const { data, error } = await sb.rpc('carta_firma_obtener');
+    const { data, error } = await sb.rpc('carta_firma_obtener', { p_token: (typeof state !== 'undefined' && state && state.token) || null });
     if(!error && data && data.nombre){ cartaFirmaCache = [data.nombre, data.cargo, data.institucion, data.telefono, data.correo]; cartaFirmaImg = data.firma_img || ''; return cartaFirmaCache; }
   }catch(e){}
   return CARTA_FECHAS_FIRMA;
