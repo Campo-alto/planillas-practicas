@@ -133,7 +133,7 @@
           const p = pasos.find(x=>x.t === b.dataset.k); if(!p) return;
           const btn = p.e === 'foco' ? (foco || p.go) : p.go; if(!btn) return;
           b.onclick = ()=>{
-            try{ if(typeof btn === 'string') (new Function(btn))(); else btn.click(); }catch(err){ console.error(err); }
+            try{ if(typeof btn === 'string'){ const t = document.createElement('button'); t.setAttribute('onclick', btn); t.click(); } else btn.click(); }catch(err){ console.error(err); }   /* sin new Function: la política de seguridad (CSP) no permite eval */
             // al abrir un paso, mostrar la sección a la que lleva (si no, la ruta queda a la vista y parece que «no pasó nada»)
             setTimeout(()=>{ try{
               const a = secciones(pant).find(x=>x.tab && x.activo);
