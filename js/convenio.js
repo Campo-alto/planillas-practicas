@@ -172,7 +172,26 @@ async function cvCrear(){
 /* ---------------- Detalle ---------------- */
 let cvContr = {};
 const cvContrTxt = x => { const k = cvContr[x.documento]; if(!k) return x.estado === 'carta_enviada' ? '<br><span class="aud-ref">📄 Sin contrato firmado</span>' : ''; return '<br><span class="aud-ref">📄 ' + ({ pendiente:'Contrato por revisar', aceptado:'Contrato aceptado', rechazado:'Contrato devuelto' }[k.estado] || '') + '</span>'; };
-const cvContrBtn = x => cvContr[x.documento] ? `<button class="ghost" onclick="cvVerContrato('${esc(x.documento)}')">Ver contrato</button>` + (cvContr[x.documento].estado === 'pendiente' && x.estado === 'carta_enviada' ? ` <button class="ghost" onclick="cvDevolverContrato('${esc(x.documento)}')">Devolver</button>` : '') + ' ' : '';
+const cvContrBtn = x => { const k = cvContr[x.documento], d = esc(x.documento);
+  const sube = (x.estado === 'preinscrito' || x.estado === 'carta_enviada') && !(k && k.estado === 'aceptado');
+  const up = sube ? `<button class="ghost" onclick="cvSubirContrato('${d}')">⬆ ${k ? 'Reemplazar' : 'Subir'} contrato</button> ` : '';
+  if(!k) return up;
+  return `<button class="ghost" onclick="cvVerContrato('${d}')">Ver contrato</button> <button class="ghost" onclick="cvBajarContrato('${d}')">⬇ Descargar</button> ` + up +
+    (k.estado === 'pendiente' && x.estado === 'carta_enviada' ? `<button class="ghost" onclick="cvDevolverContrato('${d}')">Devolver</button> ` : ''); };
+/* El administrador sube o descarga el contrato firmado del estudiante (PDF, máx. 3 MB; queda en la auditoría) */
+async function cvSubirContrato(doc){
+  const f = await caAdmElegirPdf(); if(!caAdmPdfOk(f)) return;
+  if(!confirm('¿Subir «' + f.name + '» como contrato firmado de este estudiante? Quedará «por revisar» hasta que lo formalices.')) return;
+  try{
+    const { error } = await sb.rpc('admin_convenio_contrato_subir', { p_id: cvDet.convenio.id, p_documento: doc, p_nombre: f.name, p_base64: await caLeerB64(f) });
+    if(error) throw new Error(cvErr(error) + (/does not exist|Could not find/i.test(error.message || '') ? ' (¿ejecutaste contrato-admin-subir-etapa156.sql?)' : ''));
+    toast('Contrato subido'); cvDetalle(cvDet.convenio.id);
+  }catch(e){ toast(e.message, true); }
+}
+async function cvBajarContrato(doc){
+  try{ const { data, error } = await sb.rpc('admin_convenio_contrato_doc', { p_id: cvDet.convenio.id, p_documento: doc }); if(error) throw new Error(cvErr(error)); caAdmDescargar(data, 'contrato.pdf'); }
+  catch(e){ toast(e.message, true); }
+}
 function cvVerContrato(doc){ return spaVisorPdf('Contrato firmado', ()=>sb.rpc('admin_convenio_contrato_doc', { p_id: cvDet.convenio.id, p_documento: doc })); }
 async function cvDevolverContrato(doc){
   const m = prompt('Motivo para devolver el contrato (mínimo 5 caracteres). El estudiante lo verá y podrá subirlo de nuevo:'); if(m === null) return;
