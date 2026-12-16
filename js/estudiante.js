@@ -21,11 +21,11 @@ function renderEstudiante(){
   const m = state.record.meses[state.estMonth];
   document.getElementById('estControlView').innerHTML = `
     <div class="field-row">
-      <div class="field"><label>Sitio de prácticas</label><div>${m.sitio||'— aún no diligenciado por la empresa —'}</div></div>
-      <div class="field"><label>Fecha inicio</label><div>${m.fechaInicio||'—'}</div></div>
-      <div class="field"><label>Fecha final</label><div>${m.fechaFin||'—'}</div></div>
+      <div class="field"><label>Sitio de prácticas</label><div>${escapeAttr(m.sitio)||'— aún no diligenciado por la empresa —'}</div></div>
+      <div class="field"><label>Fecha inicio</label><div>${escapeAttr(m.fechaInicio)||'—'}</div></div>
+      <div class="field"><label>Fecha final</label><div>${escapeAttr(m.fechaFin)||'—'}</div></div>
     </div>
-    <div class="field"><label>Observaciones de la práctica</label><div>${m.observaciones||'—'}</div></div>
+    <div class="field"><label>Observaciones de la práctica</label><div>${escapeAttr(m.observaciones)||'—'}</div></div>
   `;
   setTimeout(()=>initSigPad('sig-estudiante-mes', m.firmaEstudiante), 30);
   organizarPestanasEstudiante();
