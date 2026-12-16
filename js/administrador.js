@@ -222,7 +222,7 @@ function resumenPlanillaHtml(rec, editable){
       plataformaCell = m.subidoPlataforma ? '<span style="color:var(--teal-dark);font-weight:700;">✅ Subida</span>' : '<span style="color:var(--danger);font-weight:700;">⬜ Sin subir</span>';
     }
     return `<tr>
-      <td>${mesLabel(rec,i)}</td><td>${m.sitio||'—'}</td><td>${fmtDate(m.fechaInicio)}</td><td>${fmtDate(m.fechaFin)}</td>
+      <td>${mesLabel(rec,i)}</td><td>${escapeAttr(m.sitio)||'—'}</td><td>${fmtDate(m.fechaInicio)}</td><td>${fmtDate(m.fechaFin)}</td>
       <td class="${m.firmaEmpresa?'ok':'no'}">${m.firmaEmpresa?'Firmado':'Pendiente'}</td>
       <td class="${m.firmaEstudiante?'ok':'no'}">${m.firmaEstudiante?'Firmado':'Pendiente'}</td>
       <td>${editable
@@ -246,9 +246,9 @@ function resumenPlanillaHtml(rec, editable){
 
   const rf = rec.revisionFunciones;
   const rfTable = `<table class="resumen-table"><thead><tr><th>Revisión de funciones</th><th>Fecha</th><th>Modalidad</th><th>Supervisor</th><th>Sitio</th><th>Firma jefe</th><th>Firma estudiante</th><th>Firma supervisor</th><th>Estado</th></tr></thead><tbody>
-    <tr><td>Visita 1</td><td>${fmtDate(rf.fecha)}</td><td>${rf.modalidadVisita||'—'}</td>
-      <td>${rf.supervisor||'—'}</td>
-      <td>${rf.sitio||'—'}</td>
+    <tr><td>Visita 1</td><td>${fmtDate(rf.fecha)}</td><td>${escapeAttr(rf.modalidadVisita)||'—'}</td>
+      <td>${escapeAttr(rf.supervisor)||'—'}</td>
+      <td>${escapeAttr(rf.sitio)||'—'}</td>
       <td class="${rf.firmaJefe?'ok':'no'}">${rf.firmaJefe?'Firmado':'Pendiente'}</td>
       <td class="${rf.firmaEstudiante?'ok':'no'}">${rf.firmaEstudiante?'Firmado':'Pendiente'}</td>
       <td class="${rf.firmaSupervisor?'ok':'no'}">${rf.firmaSupervisor?'Firmado':'Pendiente'}</td>
