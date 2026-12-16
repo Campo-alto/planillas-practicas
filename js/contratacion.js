@@ -791,11 +791,51 @@ function caAdmPro(){
 var caContratosAdm = {};
 function caContratoAdmHtml(x){
   const c = caContratosAdm[x.id];
-  if(!c) return '<span class="helptext" style="display:block;margin:4px 0;">⏳ Esperando el contrato firmado del estudiante.</span>';
-  const ver = (c.previo ? '<span class="helptext" style="display:block;margin:4px 0;">📌 Contrato ya firmado antes del módulo (sin hoja de vida ni postulación).' + (c.carta ? '' : ' <b style="color:var(--danger)">Sin carta de fechas.</b>') + '</span>' : '') + `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Ver contrato</button> ` + (c.previo && c.carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">📎 Ver carta de fechas</button> ` : '');
+  const up = (que, txt) => `<button class="ghost" onclick="caAdmSubir('${x.id}','${que}')">${txt}</button> `;
+  const dn = (que, txt) => `<button class="ghost" onclick="caAdmBajar('${x.id}','${que}')">${txt}</button> `;
+  if(!c) return '<span class="helptext" style="display:block;margin:4px 0;">⏳ Esperando el contrato firmado del estudiante. También puedes subirlo tú:</span>' + up('contrato', '⬆ Subir contrato');
+  const editable = c.estado !== 'aceptado';          // un contrato aceptado no se reemplaza
+  const ver = (c.previo ? '<span class="helptext" style="display:block;margin:4px 0;">📌 Contrato ya firmado antes del módulo (sin hoja de vida ni postulación).' + (c.carta ? '' : ' <b style="color:var(--danger)">Sin carta de fechas.</b>') + '</span>' : '') +
+    `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Ver contrato</button> ` + dn('contrato', '⬇ Descargar contrato') + (editable ? up('contrato', '⬆ Subir / reemplazar contrato') : '') +
+    (c.previo && c.carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">📎 Ver carta de fechas</button> ` + dn('carta', '⬇ Descargar carta') : '') +
+    (c.previo && editable ? up('carta', c.carta ? '⬆ Reemplazar carta de fechas' : '⬆ Subir carta de fechas') : '');
   if(c.estado === 'pendiente') return ver + `<button class="primary" onclick="caAdmContratoDecidir('${x.id}', true)">✔ Aceptar y confirmar contratación</button> <button class="danger" onclick="caAdmContratoDecidir('${x.id}', false)">↩ Devolver</button> `;
-  if(c.estado === 'rechazado') return ver + '<span class="helptext" style="display:block;margin:4px 0;">↩ Devuelto: ' + esc(c.observacion || '') + ' — esperando el contrato corregido.</span>';
+  if(c.estado === 'rechazado') return ver + '<span class="helptext" style="display:block;margin:4px 0;">↩ Devuelto: ' + esc(c.observacion || '') + ' — esperando el contrato corregido (o súbelo tú arriba).</span>';
   return ver;
+}
+/* El administrador sube o descarga el contrato / la carta de fechas del estudiante (PDF, máx. 3 MB; queda en la auditoría) */
+function caAdmElegirPdf(){
+  return new Promise(res=>{ const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.style.display = 'none';
+    i.addEventListener('change', ()=>{ res(i.files && i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
+}
+function caAdmPdfOk(f){
+  if(!f) return false;
+  if(!/\.pdf$/i.test(f.name)){ toast('El archivo debe ser un PDF (.pdf)', true); return false; }
+  if(f.size > 3 * 1048576){ toast('El archivo supera el peso máximo de 3 MB', true); return false; }
+  if(f.size < 100){ toast('El archivo está vacío o dañado', true); return false; }
+  return true;
+}
+async function caAdmSubir(id, que){
+  const f = await caAdmElegirPdf(); if(!caAdmPdfOk(f)) return;
+  if(!confirm('¿Subir «' + f.name + '» como ' + (que === 'carta' ? 'carta de fechas' : 'contrato firmado') + ' de este estudiante? Quedará «por revisar» hasta que lo aceptes.')) return;
+  try{
+    const b64 = await caLeerB64(f);
+    const a = que === 'carta' ? { p_post: id, p_carta_nombre: f.name, p_carta_base64: b64 } : { p_post: id, p_nombre: f.name, p_base64: b64 };
+    const { error } = await sb.rpc('admin_ca_contrato_subir', a);
+    if(error) throw new Error(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste contrato-admin-subir-etapa156.sql?)' : ''));
+    toast(que === 'carta' ? 'Carta de fechas subida' : 'Contrato subido'); caAdmPintar();
+  }catch(e){ toast(e.message, true); }
+}
+function caAdmDescargar(data, nombreBase){
+  const bin = atob(data.base64), by = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) by[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([by], { type: 'application/pdf' })); const a = document.createElement('a');
+  a.href = url; a.download = (data.nombre_archivo || nombreBase || 'documento.pdf'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 4000);
+}
+async function caAdmBajar(id, que){
+  try{
+    const { data, error } = await sb.rpc(que === 'carta' ? 'admin_ca_contrato_carta_doc' : 'admin_ca_contrato_doc', { p_post: id });
+    if(error) throw new Error(error.message); caAdmDescargar(data, que === 'carta' ? 'carta-de-fechas.pdf' : 'contrato.pdf');
+  }catch(e){ toast(e.message, true); }
 }
 function caAdmVerCarta(id){ return spaVisorPdf('Carta de fechas', ()=>sb.rpc('admin_ca_contrato_carta_doc', { p_post: id })); }
 function caAdmVerContrato(id){ return spaVisorPdf('Contrato firmado', ()=>sb.rpc('admin_ca_contrato_doc', { p_post: id })); }
