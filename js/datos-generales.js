@@ -132,7 +132,17 @@ async function dgGuardarAdmin(){
   dgInvalidar(); await renderAdministrador();
 }
 function escapeHtmlFicha(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function escapeAttr(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
+/* Escapa texto para ponerlo DENTRO de un atributo HTML entre comillas dobles (value="…", title="…") o como texto de una etiqueta.
+   Escapa & < > " ' — antes solo escapaba & y ", y una comilla simple o un < podían salirse del lugar previsto. */
+function escapeAttr(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+/* Para texto que va dentro de un manejador en línea, p. ej. onclick="editar('${jsAttr(nombre)}')".
+   El navegador decodifica &#39; ANTES de ejecutar el JavaScript, así que ahí no sirve escapeAttr: esta función convierte toda comilla, barra,
+   < > & y salto de línea en secuencias \uNNNN que JavaScript lee como texto y nunca como código. */
+function jsAttr(s){
+  return String(s == null ? '' : s).replace(/[\\'"<>&\u0000-\u001f\u2028\u2029]/g, c=>'\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4));
+}
 function val(id){ const el = document.getElementById(id); return el ? el.value.trim() : ''; }
 function nombreCompletoDesde(apellidos, nombres){
   return (apellidos+' '+nombres).trim().replace(/\s+/g,' ');
