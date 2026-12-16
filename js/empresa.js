@@ -103,10 +103,10 @@ function empMonthEditorHtml(i){
     <div class="subhead" style="margin-top:16px;">Control de cumplimiento del mes</div>
     <div class="field-row">
       <div class="field"><label>Sitio de prácticas</label><input id="ctl-sitio" value="${escapeAttr(m.sitio || sitioCache[rec.documento] || '')}" ${dis} ${sitioCache[rec.documento] ? 'readonly title="Es la empresa donde el estudiante tiene su práctica asignada"' : ''}></div>
-      <div class="field"><label>Fecha inicio</label><input type="date" id="ctl-inicio" value="${m.fechaInicio||''}" ${dis}></div>
-      <div class="field"><label>Fecha final</label><input type="date" id="ctl-fin" value="${m.fechaFin||''}" ${dis}></div>
+      <div class="field"><label>Fecha inicio</label><input type="date" id="ctl-inicio" value="${escapeAttr(m.fechaInicio)}" ${dis}></div>
+      <div class="field"><label>Fecha final</label><input type="date" id="ctl-fin" value="${escapeAttr(m.fechaFin)}" ${dis}></div>
     </div>
-    <div class="field"><label>Observaciones de la práctica</label><textarea id="ctl-obs" ${dis}>${m.observaciones||''}</textarea></div>
+    <div class="field"><label>Observaciones de la práctica</label><textarea id="ctl-obs" ${dis}>${escapeAttr(m.observaciones)}</textarea></div>
     ${esProf ? '<p class="helptext">Como profesor firmas el mes: tu firma queda en la planilla como la firma de la empresa, y el mes queda marcado como calificado por el profesor.</p>' : ''}
     <div class="sig-wrap">
       <label>${esProf ? 'Firma del profesor (hace las veces de la empresa)' : 'Firma empresa (jefe inmediato)'}</label>
