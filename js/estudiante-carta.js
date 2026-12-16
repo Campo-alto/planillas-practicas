@@ -39,7 +39,7 @@ async function ecContrato(){
   if(c.formalizado) h += '✅ Tu contrato fue recibido y formalizado por la institución. Tus planillas están habilitadas.</div>';
   else {
     if(c.estado === 'pendiente') h += 'Subiste <b>' + ecE(c.nombre_archivo || 'el contrato') + '</b>. La institución lo está revisando.';
-    else if(c.estado === 'rechazado') h += '<span style="color:var(--danger)">La institución lo devolvió.</span> <b>Motivo:</b> ' + ecE(c.observacion || '') + '<br>Sube el contrato corregido.';
+    else if(c.estado === 'rechazado') h += '<span style="color:var(--danger)">La institución lo devolvió.</span> <b>Motivo:</b> ' + ecE(c.observacion || '') + '<br>Sube el contrato corregido (puedes hacerlo aunque el plazo del 1 al 10 ya haya pasado).';
     else h += 'Después de firmar el contrato con la empresa, súbelo aquí en <b>PDF</b> (máximo 3 MB). Se recibe del <b>1 al 10 de cada mes</b>. Cuando la institución lo reciba, te formaliza y se habilitan tus planillas.';
     h += '</div><div class="actions-row" style="justify-content:flex-start;"><label class="primary" style="cursor:pointer;padding:9px 14px;border-radius:8px;display:inline-block;">⬆ ' + (c.estado === 'sin_subir' || c.estado === 'rechazado' ? 'Subir contrato firmado (PDF)' : 'Reemplazar archivo') +
          '<input type="file" accept="application/pdf,.pdf" style="display:none" onchange="ecSubirContrato(this)"></label></div><div id="ecCtMsg" style="font-size:13px;"></div>';
