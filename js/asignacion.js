@@ -304,6 +304,66 @@ async function eliminarCupo(id){
   toast('Cupo quitado'); renderEmpresasCupos();
 }
 
+/* Filtro de la lista de asignaciones (pestaña «Asignaciones» de Empresas y cupos).
+   Busca por número de documento, apellidos o nombres (sin importar tildes, mayúsculas ni el orden de las palabras).
+   Es solo de consulta en pantalla: filtra los datos que el administrador ya cargó con admin_list_asignaciones. */
+var asigFTxt = '', asigFEst = '';
+function asigFNorm(t){ return String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
+function asigFBarra(){
+  const lista = document.getElementById('asignacionesList');
+  if(!lista || document.getElementById('asigFBarra')) return;
+  lista.insertAdjacentHTML('beforebegin',
+    '<div id="asigFBarra" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;">'+
+      '<input type="search" id="asigFTxt" placeholder="Buscar por documento, apellidos o nombres…" autocomplete="off" '+
+        'style="flex:1 1 260px;min-width:200px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px;font-size:14px;" oninput="asigFAplicar()">'+
+      '<select id="asigFEst" onchange="asigFAplicar()" style="padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px;font-size:14px;">'+
+        '<option value="">Todas</option><option value="activa">Activas</option><option value="liberada">Liberadas</option></select>'+
+      '<button class="ghost" type="button" style="padding:6px 10px;font-size:12px;" onclick="asigFLimpiar()">Limpiar</button>'+
+      '<span id="asigFCont" style="color:var(--muted);font-size:12.5px;"></span>'+
+    '</div>');
+  document.getElementById('asigFTxt').value = asigFTxt;
+  document.getElementById('asigFEst').value = asigFEst;
+}
+function asigFAplicar(){
+  const t = document.getElementById('asigFTxt'), e = document.getElementById('asigFEst');
+  asigFTxt = t ? t.value : ''; asigFEst = e ? e.value : '';
+  asigFPintar();
+}
+function asigFLimpiar(){
+  asigFTxt = ''; asigFEst = '';
+  const t = document.getElementById('asigFTxt'), e = document.getElementById('asigFEst');
+  if(t) t.value = ''; if(e) e.value = '';
+  asigFPintar();
+  if(t) t.focus();
+}
+function asigFLista(){
+  const palabras = asigFNorm(asigFTxt).split(' ').filter(Boolean);
+  return asignacionesCache.filter(a=>{
+    if(asigFEst && a.estado !== asigFEst) return false;
+    if(!palabras.length) return true;
+    const doc = String(a.documento||'').toLowerCase();
+    const nom = asigFNorm(a.estudiante);
+    return palabras.every(w=>{
+      const wd = /^[0-9.\-]+$/.test(w) ? w.replace(/[.\-]/g,'') : null;   // 1.011.100.264 también sirve
+      return nom.indexOf(w) !== -1 || (wd ? (wd !== '' && doc.indexOf(wd) !== -1) : doc.indexOf(w) !== -1);
+    });
+  });
+}
+function asigFPintar(){
+  const el = document.getElementById('asignacionesList'); if(!el) return;
+  const cont = document.getElementById('asigFCont');
+  const lista = asigFLista();
+  if(cont) cont.textContent = (asigFTxt.trim() || asigFEst) ? ('Mostrando '+lista.length+' de '+asignacionesCache.length) : (asignacionesCache.length+' asignaciones');
+  if(lista.length===0){ el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Ninguna asignación coincide con la búsqueda.</p>'; return; }
+  const rows = lista.map(a=>`<tr>
+    <td>${esc(a.estudiante)}<br><span style="color:var(--muted);font-size:11.5px;">${esc(a.documento)}</span></td>
+    <td>${esc(a.programa)}</td><td>${esc(a.empresa)}</td><td>${esc(a.jornada)}</td>
+    <td>${new Date(a.created_at).toLocaleDateString()}</td>
+    <td>${a.estado==='activa'?'<b style="color:var(--teal-dark)">Activa</b>':'Liberada'}</td>
+    <td>${a.estado==='activa'?`<button class="ghost" style="padding:4px 8px;font-size:12px;" onclick="liberarAsignacion('${esc(a.id)}')">Liberar cupo</button>`:''}</td>
+  </tr>`).join('');
+  el.innerHTML = `<table class="students-list"><thead><tr><th>Estudiante</th><th>Programa</th><th>Empresa</th><th>Jornada</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
 async function renderAsignacionesAdmin(){
   const el = document.getElementById('asignacionesList');
   renderVentanaAdmin();
@@ -311,15 +371,12 @@ async function renderAsignacionesAdmin(){
     const { data, error } = await sb.rpc('admin_list_asignaciones');
     if(error) throw error;
     asignacionesCache = data || [];
-    if(asignacionesCache.length===0){ el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Todavía no hay asignaciones.</p>'; return; }
-    const rows = asignacionesCache.map(a=>`<tr>
-      <td>${esc(a.estudiante)}<br><span style="color:var(--muted);font-size:11.5px;">${esc(a.documento)}</span></td>
-      <td>${esc(a.programa)}</td><td>${esc(a.empresa)}</td><td>${esc(a.jornada)}</td>
-      <td>${new Date(a.created_at).toLocaleDateString()}</td>
-      <td>${a.estado==='activa'?'<b style="color:var(--teal-dark)">Activa</b>':'Liberada'}</td>
-      <td>${a.estado==='activa'?`<button class="ghost" style="padding:4px 8px;font-size:12px;" onclick="liberarAsignacion('${a.id}')">Liberar cupo</button>`:''}</td>
-    </tr>`).join('');
-    el.innerHTML = `<table class="students-list"><thead><tr><th>Estudiante</th><th>Programa</th><th>Empresa</th><th>Jornada</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    asigFBarra();
+    if(asignacionesCache.length===0){
+      const c = document.getElementById('asigFCont'); if(c) c.textContent = '';
+      el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Todavía no hay asignaciones.</p>'; return;
+    }
+    asigFPintar();
   }catch(e){ console.error(e); el.innerHTML = '<p style="color:var(--danger);font-size:13px;">No se pudo cargar: '+esc(e.message)+'</p>'; }
 }
 async function liberarAsignacion(id){
