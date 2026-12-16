@@ -98,7 +98,7 @@ function caContratoEstHtml(){
   let h = '<div class="note-box" style="margin-top:10px"><b>📄 Contrato firmado</b><br>';
   if(c.estado === 'pendiente') return h + 'Subiste <b>' + esc(c.nombre_archivo || 'el contrato') + '</b>. La institución lo está revisando; cuando lo acepte quedarás contratado y se habilitarán tus planillas.</div>' +
     '<div class="actions-row" style="justify-content:flex-start;"><label class="ghost" style="cursor:pointer;padding:8px 12px;border-radius:8px;">Reemplazar archivo<input type="file" accept="application/pdf,.pdf" style="display:none" onchange="caSubirContrato(this)"></label></div><div id="ctMsg" style="font-size:13px;"></div>';
-  h += (c.estado === 'rechazado' ? '<span style="color:var(--danger)"><b>La institución devolvió tu contrato.</b> Motivo: ' + esc(c.observacion || '—') + '</span><br>Corrígelo y súbelo de nuevo.' :
+  h += (c.estado === 'rechazado' ? '<span style="color:var(--danger)"><b>La institución devolvió tu contrato.</b> Motivo: ' + esc(c.observacion || '—') + '</span><br>Corrígelo y súbelo de nuevo (puedes hacerlo aunque el plazo del 1 al 10 ya haya pasado).' :
     'La empresa te seleccionó. Para continuar, sube aquí el <b>contrato firmado por ti y por la empresa</b> (PDF, máximo 3 MB). Cuando la institución lo acepte quedarás contratado y se habilitarán tus planillas de calificaciones.') + '</div>' +
     '<div class="actions-row" style="justify-content:flex-start;"><label class="primary" style="cursor:pointer;padding:9px 14px;border-radius:8px;display:inline-block;">⬆ Subir contrato firmado (PDF)<input type="file" accept="application/pdf,.pdf" style="display:none" onchange="caSubirContrato(this)"></label></div><div id="ctMsg" style="font-size:13px;"></div>';
   return h;
