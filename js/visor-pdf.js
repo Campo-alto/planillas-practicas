@@ -39,7 +39,7 @@ async function spaVisorPdf(nombre, cargar){
     if(error) throw new Error(error.message);
     const bin = atob(data.base64), bytes = new Uint8Array(bin.length);
     for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
     const total = Math.min(pdf.numPages, 40);
     info.textContent = (data.nombre_archivo || '') + ' · ' + total + (total === 1 ? ' página' : ' páginas') + (pdf.numPages > 40 ? ' (se muestran 40)' : '');
     cuerpo.innerHTML = '';
