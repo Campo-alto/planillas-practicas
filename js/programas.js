@@ -40,7 +40,7 @@ function buildProgramaOptions(area, currentPrograma){
   const opts = programasEnArea(area);
   if(opts.length===0) return '<option value="">No hay programas en esta área todavía</option>';
   return '<option value="">Selecciona un programa…</option>' +
-    opts.map(p=>`<option value="${escapeAttr(p.nombre)}" ${p.nombre===currentPrograma?'selected':''}>${p.nombre}</option>`).join('');
+    opts.map(p=>`<option value="${escapeAttr(p.nombre)}" ${p.nombre===currentPrograma?'selected':''}>${escapeAttr(p.nombre)}</option>`).join('');
 }
 function onAreaChange(formIdPrefix){
   const area = document.getElementById(formIdPrefix+'-area').value;
@@ -71,7 +71,7 @@ function renderProgramasList(){
     const items = byArea[area];
     if(!items || items.length===0) return;
     const rows = items.map(p=>`<tr>
-      <td>${p.nombre}</td>
+      <td>${escapeAttr(p.nombre)}</td>
       <td style="white-space:nowrap;">
         <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="editPrograma('${p.id}')">Editar</button>
         <button class="danger" style="padding:5px 9px;font-size:12px;" onclick="deletePrograma('${p.id}')">Eliminar</button>
@@ -90,7 +90,7 @@ function editPrograma(id){
   document.getElementById('progNombre').value = p.nombre;
   document.getElementById('progSaveBtn').textContent = 'Guardar cambios';
   document.getElementById('progCancelBtn').style.display = 'inline-block';
-  document.getElementById('programasMsg').innerHTML = '<span style="color:var(--muted)">Editando "'+p.nombre+'" — cambia lo que necesites y dale Guardar cambios.</span>';
+  document.getElementById('programasMsg').innerHTML = '<span style="color:var(--muted)">Editando "'+escapeAttr(p.nombre)+'" — cambia lo que necesites y dale Guardar cambios.</span>';
 }
 function cancelEditPrograma(){
   editingProgramaId = null;
