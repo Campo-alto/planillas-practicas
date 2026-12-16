@@ -16,10 +16,10 @@ function renderRoleAccountsTable(){
   const el = document.getElementById('roleAccountsList');
   if(roleAccountsCache.length === 0){ el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Todavía no hay usuarios creados en este módulo.</p>'; return; }
   const rows = roleAccountsCache.map(u=>`<tr${typeof inhabEsta==='function' && inhabEsta('cuenta', u.id) ? ' class="inhab-row"' : ''}>
-    <td>${u.nombre ? u.nombre+'<br><span style="color:var(--muted);font-size:11.5px;">'+u.email+'</span>' : u.email}${typeof inhabBadge==='function' ? inhabBadge('cuenta', u.id) : ''}</td>
+    <td>${u.nombre ? escapeAttr(u.nombre)+'<br><span style="color:var(--muted);font-size:11.5px;">'+escapeAttr(u.email)+'</span>' : escapeAttr(u.email)}${typeof inhabBadge==='function' ? inhabBadge('cuenta', u.id) : ''}</td>
     <td>${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}</td>
     <td style="white-space:nowrap;">
-      <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="editRoleAccount('${escapeAttr(u.email)}', '${escapeAttr(u.nombre||'')}')">Editar</button>
+      <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="editRoleAccount('${jsAttr(u.email)}', '${jsAttr(u.nombre||'')}')">Editar</button>
       <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="cambiarCorreoCuenta('${u.id}')">Cambiar correo</button>
       ${typeof inhabBoton==='function' ? inhabBoton('cuenta', u.id, u.nombre||u.email, u.role) : ''}
       <button class="danger" style="padding:5px 9px;font-size:12px;" onclick="deleteRoleAccount('${u.id}')">Eliminar</button>
@@ -156,9 +156,9 @@ async function filtrarAdministradores(){
     <td>${a.created_at ? new Date(a.created_at).toLocaleDateString() : '—'}</td>
     <td style="white-space:nowrap;">
       <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="editarPerfilAdmin('${a.id}')">Editar datos</button>
-      <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="changeAdminPassword('${a.id}','${escapeAttr(a.email)}')">Cambiar contraseña</button>
+      <button class="ghost" style="padding:5px 9px;font-size:12px;" onclick="changeAdminPassword('${jsAttr(a.id)}','${jsAttr(a.email)}')">Cambiar contraseña</button>
       ${me && me.id===a.id || typeof inhabBoton!=='function' ? '' : inhabBoton('personal', a.id, a.nombre||a.email)}
-      ${me && me.id===a.id ? '' : `<button class="danger" style="padding:5px 9px;font-size:12px;" onclick="deleteAdministrador('${a.id}','${escapeAttr(a.email)}')">Eliminar</button>`}
+      ${me && me.id===a.id ? '' : `<button class="danger" style="padding:5px 9px;font-size:12px;" onclick="deleteAdministrador('${jsAttr(a.id)}','${jsAttr(a.email)}')">Eliminar</button>`}
     </td>
   </tr>`).join('');
   el.innerHTML = `<p class="helptext" style="margin:0 0 8px;">${lista.length} de ${adminsCache.length} persona(s) del personal</p>
