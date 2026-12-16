@@ -88,15 +88,15 @@ function renderReporteVisitasTable(){
   if(rows.length === 0){ el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Ninguna visita coincide con estos filtros.</p>'; return; }
 
   const trs = rows.map(r=>`<tr>
-    <td>${r.supervisor || '—'}</td>
-    <td>${r.supervisorCorreo || '—'}</td>
+    <td>${escapeAttr(r.supervisor) || '—'}</td>
+    <td>${escapeAttr(r.supervisorCorreo) || '—'}</td>
     <td>${fmtDate(r.fecha) || '—'}</td>
-    <td>${r.visita}</td>
-    <td>${r.documento}</td>
-    <td>${r.nombre || '<span style="color:var(--muted);">— sin registrar —</span>'}</td>
-    <td>${r.modalidadVisita || '—'}</td>
-    <td>${r.empresa || '—'}</td>
-    <td>${r.jefeInmediato || '—'}</td>
+    <td>${escapeAttr(r.visita)}</td>
+    <td>${escapeAttr(r.documento)}</td>
+    <td>${escapeAttr(r.nombre) || '<span style="color:var(--muted);">— sin registrar —</span>'}</td>
+    <td>${escapeAttr(r.modalidadVisita) || '—'}</td>
+    <td>${escapeAttr(r.empresa) || '—'}</td>
+    <td>${escapeAttr(r.jefeInmediato) || '—'}</td>
   </tr>`).join('');
   el.innerHTML = `<p class="helptext" style="margin-top:0;">${rows.length} de ${reporteVisitasCache.length} visita(s).</p>
     <table class="resumen-table"><thead><tr>
