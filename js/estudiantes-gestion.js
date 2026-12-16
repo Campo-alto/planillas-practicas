@@ -112,13 +112,14 @@ async function egEditar(doc){
 }
 /* Corregir el documento de identidad (cuando se digitó mal). Todo lo del estudiante pasa al documento nuevo; su contraseña no cambia. */
 function egCorregirDoc(doc){
+  egDocListo = null;
   const prev = document.getElementById('egDocModal'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id = 'egDocModal'; m.className = 'cor-modal';
   m.innerHTML = `<div class="cor-caja" role="dialog" aria-modal="true" style="max-width:520px;">
     <h3 style="margin:0 0 4px;">Corregir documento de identidad</h3>
     <p class="helptext" style="margin:0 0 8px;"><b>${esc(egNombre(doc) || '')}</b> · documento actual <b>${esc(doc)}</b></p>
     <div class="note-box" style="margin:0 0 8px;">Todo lo del estudiante (planilla, solicitudes, documentos, empresa, visitas, actas, notas) pasa al documento nuevo. Entra con el <b>documento nuevo y la misma contraseña</b>; si tiene la sesión abierta, se cierra.</div>
-    <div class="field"><label for="egDocNuevo">Documento correcto *</label><input id="egDocNuevo" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Solo números (o letras si es otro tipo de documento)"></div>
+    <div class="field"><label for="egDocNuevo">Documento correcto *</label><input id="egDocNuevo" oninput="egDocListo=null" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Solo números (o letras si es otro tipo de documento)"></div>
     <div class="field"><label for="egDocNuevo2">Escríbelo otra vez *</label><input id="egDocNuevo2" maxlength="20" autocomplete="off"></div>
     <div class="field"><label for="egDocMotivo">Motivo *</label><input id="egDocMotivo" maxlength="200" placeholder="Ejemplo: el estudiante digitó mal su documento al registrarse"></div>
     <div id="egDocMsg" style="margin-top:6px;font-size:13px;"></div>
@@ -126,6 +127,7 @@ function egCorregirDoc(doc){
       <button class="primary" id="egDocOk" onclick="egCorregirDocOk('${esc(doc)}')">Corregir documento</button></div></div>`;
   document.body.appendChild(m); document.getElementById('egDocNuevo').focus();
 }
+let egDocListo = null;   // documento nuevo ya revisado (vista previa mostrada)
 async function egCorregirDocOk(doc){
   const v = id => document.getElementById(id).value.trim(), msg = document.getElementById('egDocMsg'), nuevo = v('egDocNuevo');
   const err = t => { msg.innerHTML = '<span style="color:var(--danger)">' + esc(t) + '</span>'; };
@@ -134,12 +136,32 @@ async function egCorregirDocOk(doc){
   if(nuevo === doc) return err('El documento nuevo es igual al actual.');
   if(nuevo !== v('egDocNuevo2')) return err('Los dos documentos no coinciden.');
   if(v('egDocMotivo').length < 5) return err('Escribe el motivo de la corrección.');
+  const b = document.getElementById('egDocOk');
+  // Paso 1: ver qué pasaría con el documento correcto (¿ya tiene una cuenta nueva? ¿solicitud de acceso pendiente?)
+  if(egDocListo !== nuevo){
+    b.disabled = true;
+    const r = await sb.rpc('admin_estudiante_corregir_documento_previa', { p_documento: doc, p_nuevo: nuevo });
+    b.disabled = false;
+    if(r.error) return err(r.error.message + (/does not exist|Could not find/i.test(r.error.message) ? ' (¿ejecutaste corregir-documento-union-etapa154.sql?)' : ''));
+    const p = r.data || {};
+    if(p.existe_nuevo && !p.reemplazable){
+      msg.innerHTML = '<div class="note-box" style="border-color:var(--danger);">El documento <b>' + esc(nuevo) + '</b> ya pertenece a <b>' + esc(p.nuevo_nombre || '') + '</b> y esa cuenta <b>tiene información registrada</b> (' + esc((p.nuevo_datos || []).map(x=>x.tabla + ': ' + x.filas).join(', ')) + '). Para no perder datos, no se reemplaza: hay que unir esa información con cuidado antes.</div>';
+      return;
+    }
+    egDocListo = nuevo;
+    let h = '';
+    if(p.existe_nuevo) h += '<div class="note-box">El documento <b>' + esc(nuevo) + '</b> ya tiene una cuenta nueva (<b>' + esc(p.nuevo_nombre || '') + '</b>), creada al aprobar su nueva inscripción, y <b>está vacía</b>. Se reemplaza por la cuenta anterior, que <b>conserva toda su información</b>.' +
+      (p.tiene_clave ? '<label style="display:block;margin-top:8px;"><input type="checkbox" id="egDocClave" checked> Conservar la contraseña de la cuenta nueva (la que ya le entregaron al aprobar)</label><span class="aud-ref">Si la desmarcas, queda la contraseña de la cuenta anterior.</span>' : '') + '</div>';
+    if(p.acceso_pendiente) h += '<div class="note-box">Hay una <b>solicitud de acceso pendiente</b> con el documento ' + esc(nuevo) + ': se marcará como rechazada por duplicada (queda en el historial).</div>';
+    if(h){ msg.innerHTML = h + '<p class="helptext" style="margin:6px 0 0;">Revisa y vuelve a pulsar el botón para confirmar.</p>'; b.textContent = 'Confirmar y corregir'; return; }
+  }
   if(!confirm('¿Cambiar el documento ' + doc + ' por ' + nuevo + '?\n\nEl estudiante deberá entrar con el documento nuevo.')) return;
-  const b = document.getElementById('egDocOk'); b.disabled = true;
-  const { error } = await sb.rpc('admin_estudiante_corregir_documento', { p_documento: doc, p_nuevo: nuevo, p_motivo: v('egDocMotivo') });
+  const ck = document.getElementById('egDocClave');
+  b.disabled = true;
+  const { error } = await sb.rpc('admin_estudiante_corregir_documento', { p_documento: doc, p_nuevo: nuevo, p_motivo: v('egDocMotivo'), p_clave_nueva: ck ? ck.checked : true });
   b.disabled = false;
-  if(error) return err(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste corregir-documento-etapa153.sql?)' : ''));
-  document.getElementById('egDocModal').remove(); const g = document.getElementById('egModal'); if(g) g.remove();
+  if(error) return err(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste corregir-documento-union-etapa154.sql?)' : ''));
+  egDocListo = null; document.getElementById('egDocModal').remove(); const g = document.getElementById('egModal'); if(g) g.remove();
   toast('Documento corregido: ' + nuevo); if(typeof dgInvalidar === 'function') dgInvalidar(); renderAdminList();
 }
 // Rotación: las opciones dependen de las rotaciones de la modalidad elegida (el servidor lo vuelve a validar)
