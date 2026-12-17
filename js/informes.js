@@ -189,7 +189,7 @@ function infDibujar(sinEnfoque){
     <div class="card"><div class="section-bar teal">Vista previa · ${rows.length} registro(s)</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;">${kp.map(x => '<div style="border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 12px;min-width:90px;"><div style="font-size:20px;font-weight:700;">' + infE(x[1]) + '</div><div style="font-size:12px;color:var(--muted)">' + infE(x[0]) + '</div></div>').join('')}</div>
       <div class="actions-row" style="justify-content:flex-start;gap:8px;"><button class="primary" onclick="infPdf()">📄 Descargar PDF</button><button class="ghost" onclick="infExcel()">📊 Descargar Excel</button>${infTipo === 'gestion' ? '<button class="ghost" onclick="infPaquetes()">📦 Descargar documentos por empresa (ZIP)</button>' : ''}</div>
-      ${infSel.cols.length ? pagBar + '<div class="cupos-wrap" style="max-height:68vh;overflow:auto;"><table class="cupos-table aud-tabla"><thead><tr>' + hdr + '</tr></thead><tbody>' + (cuerpo || '<tr><td colspan="' + infSel.cols.length + '">Sin registros con estos filtros.</td></tr>') + '</tbody></table></div>' + pagBar : '<p style="color:var(--danger)">Marca al menos una columna.</p>'}
+      ${infSel.cols.length ? pagBar + '<div class="cupos-wrap" style="max-height:68vh;overflow:auto;"><table class="cupos-table aud-tabla" style="overflow:visible!important;"><thead><tr>' + hdr + '</tr></thead><tbody>' + (cuerpo || '<tr><td colspan="' + infSel.cols.length + '">Sin registros con estos filtros.</td></tr>') + '</tbody></table></div>' + pagBar : '<p style="color:var(--danger)">Marca al menos una columna.</p>'}
       <p class="helptext">La vista previa se muestra por páginas; el PDF y el Excel llevan todos los registros.</p></div>`;
 }
 
