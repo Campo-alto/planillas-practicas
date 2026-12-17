@@ -41,6 +41,7 @@ const INF_T = {
     filtros: ['tipo','estado','programa','sede','modalidad','fuente'], agrupar: ['tipo','estado','programa','sede','modalidad','fuente'] }
 };
 let infTipo = 'estudiantes', infRows = [], infSel = null;
+let infPag = 0, infTam = 20, infPagFirma = '';   // paginación de la vista previa (el PDF y el Excel siempre llevan todo)
 const infE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const infCol = k => INF_T[infTipo].cols.find(c => c[0] === k);
 const infVal = (r, k) => { const v = r[k]; return (v === null || v === undefined || v === '') ? '' : v; };
@@ -131,6 +132,8 @@ function infBorrarPreset(){
   const s = document.getElementById('infPre'); if(!s || !s.value) return; if(!confirm('¿Borrar el informe guardado «' + s.value + '»?')) return;
   try{ const p = infPresets(); delete p[s.value]; localStorage.setItem('infPresets', JSON.stringify(p)); infDibujar(); }catch(_){}
 }
+function infSetTam(v){ infTam = Number(v) || 0; infPag = 0; infDibujar(true); }
+function infIrPag(n){ infPag = Math.max(0, n); infDibujar(true); const b = document.querySelector('#screen-admin-informes .section-bar.teal'); if(b && b.scrollIntoView) b.scrollIntoView({ block: 'start' }); }
 function infSet(k, v){ infSel[k] = v; infDibujar(true); }
 function infSetFd(k, v){ infSel.fd = infSel.fd || {}; infSel.fd[k] = v; infDibujar(true); }
 function infSetF(k, v){ infSel.f[k] = v; infDibujar(true); }
@@ -142,12 +145,23 @@ function infDibujar(sinEnfoque){
   const opts = k => { const vs = [...new Set(infRows.map(r => infTxt(r, k)))].sort((a, b) => a.localeCompare(b, 'es')); return vs.map(v => v === '' ? '(vacío)' : v); };
   const sel = (id, k, lista, actual, fn, vacio) => '<select id="' + id + '" onchange="' + fn + '">' + '<option value="">' + vacio + '</option>' + lista.map(v => '<option value="' + infE(v) + '"' + (v === actual ? ' selected' : '') + '>' + infE(v) + '</option>').join('') + '</select>';
   const kp = infKpis(rows);
-  const hdr = infSel.cols.map(k => '<th>' + infE(infCol(k)[1]) + '</th>').join('');
+  const hdr = infSel.cols.map(k => '<th style="position:sticky;top:0;z-index:2;">' + infE(infCol(k)[1]) + '</th>').join('');
   const fila = r => '<tr>' + infSel.cols.map(k => { const c = infCol(k); return '<td' + (['n', 'p'].includes(c[3]) ? ' style="text-align:right"' : '') + '>' + infE(infTxt(r, k)) + '</td>'; }).join('') + '</tr>';
-  let cuerpo = '', pintadas = 0; const MAX = 150;
-  if(grupos){ grupos.forEach(g => { cuerpo += '<tr><td colspan="' + infSel.cols.length + '" style="background:#E6F1F0;font-weight:700;">' + infE(infCol(infSel.grupo)[1]) + ': ' + infE(g.clave) + ' — ' + g.filas.length + ' registro(s)</td></tr>';
-      g.filas.forEach(r => { if(pintadas < MAX){ cuerpo += fila(r); pintadas++; } }); }); }
-  else rows.slice(0, MAX).forEach(r => { cuerpo += fila(r); pintadas++; });
+  /* paginación: se cuenta por registros (los encabezados de grupo no cuentan y se repiten al comenzar cada página) */
+  const items = grupos ? grupos.flatMap(g => g.filas.map(r => ({ r, g }))) : rows.map(r => ({ r, g: null }));
+  const firma = infTipo + '|' + items.length + '|' + JSON.stringify([infSel.f, infSel.fd, infSel.texto, infSel.grupo, infSel.orden, infSel.dir]);
+  if(firma !== infPagFirma){ infPagFirma = firma; infPag = 0; }
+  const tam = infTam === 0 ? Math.max(items.length, 1) : infTam, paginas = Math.max(1, Math.ceil(items.length / tam)); if(infPag >= paginas) infPag = paginas - 1;
+  const ini = infPag * tam, fin = Math.min(items.length, ini + tam);
+  let cuerpo = '', gPrev = null;
+  items.slice(ini, fin).forEach(it => {
+    if(it.g && it.g !== gPrev){ gPrev = it.g; cuerpo += '<tr><td colspan="' + infSel.cols.length + '" style="background:#E6F1F0;font-weight:700;">' + infE(infCol(infSel.grupo)[1]) + ': ' + infE(it.g.clave) + ' — ' + it.g.filas.length + ' registro(s)</td></tr>'; }
+    cuerpo += fila(it.r); });
+  const pagBar = items.length <= 20 && infTam !== 0 ? '' : '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:13px;">' +
+    '<label>Mostrar <select onchange="infSetTam(this.value)">' + [20, 40, 60, 100, 0].map(n => '<option value="' + n + '"' + (infTam === n ? ' selected' : '') + '>' + (n ? n + ' por página' : 'Todos') + '</option>').join('') + '</select></label>' +
+    '<button class="ghost" type="button" ' + (infPag <= 0 ? 'disabled' : '') + ' onclick="infIrPag(' + (infPag - 1) + ')">◀ Anterior</button>' +
+    '<b>' + (items.length ? (ini + 1) + '–' + fin : '0') + '</b> de ' + items.length + (paginas > 1 ? ' · página ' + (infPag + 1) + ' de ' + paginas : '') +
+    '<button class="ghost" type="button" ' + (infPag >= paginas - 1 ? 'disabled' : '') + ' onclick="infIrPag(' + (infPag + 1) + ')">Siguiente ▶</button></div>';
   el.innerHTML = `<button class="linkbtn" onclick="showScreen('screen-admin-hub')">← Volver al panel</button>
     <h2 style="margin:12px 0 4px;">Informes y reportes</h2>
     <p class="helptext" style="text-align:justify;">Arma un informe cruzando la información: elige <b>qué informe</b>, aplica <b>filtros</b>, escoge las <b>columnas</b>, <b>agrupa y ordena</b>, ponle título y descárgalo en <b>PDF</b> o <b>Excel</b>. Lo que ves abajo es la vista previa.</p>
@@ -175,8 +189,8 @@ function infDibujar(sinEnfoque){
     <div class="card"><div class="section-bar teal">Vista previa · ${rows.length} registro(s)</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;">${kp.map(x => '<div style="border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 12px;min-width:90px;"><div style="font-size:20px;font-weight:700;">' + infE(x[1]) + '</div><div style="font-size:12px;color:var(--muted)">' + infE(x[0]) + '</div></div>').join('')}</div>
       <div class="actions-row" style="justify-content:flex-start;gap:8px;"><button class="primary" onclick="infPdf()">📄 Descargar PDF</button><button class="ghost" onclick="infExcel()">📊 Descargar Excel</button>${infTipo === 'gestion' ? '<button class="ghost" onclick="infPaquetes()">📦 Descargar documentos por empresa (ZIP)</button>' : ''}</div>
-      ${infSel.cols.length ? '<div class="cupos-wrap"><table class="cupos-table aud-tabla"><thead><tr>' + hdr + '</tr></thead><tbody>' + (cuerpo || '<tr><td colspan="' + infSel.cols.length + '">Sin registros con estos filtros.</td></tr>') + '</tbody></table></div>' : '<p style="color:var(--danger)">Marca al menos una columna.</p>'}
-      ${rows.length > MAX ? '<p class="helptext">La vista previa muestra los primeros ' + MAX + '; el PDF y el Excel llevan todos los registros.</p>' : ''}</div>`;
+      ${infSel.cols.length ? pagBar + '<div class="cupos-wrap" style="max-height:68vh;overflow:auto;"><table class="cupos-table aud-tabla"><thead><tr>' + hdr + '</tr></thead><tbody>' + (cuerpo || '<tr><td colspan="' + infSel.cols.length + '">Sin registros con estos filtros.</td></tr>') + '</tbody></table></div>' + pagBar : '<p style="color:var(--danger)">Marca al menos una columna.</p>'}
+      <p class="helptext">La vista previa se muestra por páginas; el PDF y el Excel llevan todos los registros.</p></div>`;
 }
 
 /* ---------- Excel ---------- */
