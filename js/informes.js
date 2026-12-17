@@ -28,9 +28,10 @@ const INF_T = {
     cols: [['tipo_documento','Tipo de documento',9],['documento','Documento',9],['nombres','Nombres',16],['apellidos','Apellidos',16],['fecha_inicio','Inicio de la práctica',9],['fecha_fin','Fin de la práctica',9],
            ['telefono','Teléfono',9],['correo','Correo',20],['direccion','Dirección de residencia',20],['fecha_nacimiento','Fecha de nacimiento',9],['eps','EPS',12],
            ['contacto_emergencia','Contacto de emergencia',16],['tel_emergencia','Teléfono del contacto',10],['programa','Programa',18],['sede','Sede',8],['periodo','Periodo',7],
-           ['modalidad','Modalidad',13],['empresa','Empresa',18],['estado_practica','Estado de la práctica',10]],
-    def: ['tipo_documento','documento','nombres','apellidos','fecha_inicio','fecha_fin','telefono','correo','direccion','fecha_nacimiento','eps','contacto_emergencia','tel_emergencia'],
-    filtros: ['programa','sede','periodo','modalidad','empresa','estado_practica','eps','tipo_documento'],
+           ['modalidad','Modalidad',13],['empresa','Empresa',18],['estado_practica','Estado de la práctica',10],
+           ['doc_identidad','Doc. de identidad',9],['doc_eps','Certificado EPS',9],['doc_vacunas','Carné de vacunas',9],['doc_hv','Hoja de vida',9]],
+    def: ['tipo_documento','documento','nombres','apellidos','fecha_inicio','fecha_fin','telefono','correo','direccion','fecha_nacimiento','eps','contacto_emergencia','tel_emergencia','doc_identidad','doc_eps','doc_vacunas','doc_hv'],
+    filtros: ['programa','sede','periodo','modalidad','empresa','estado_practica','eps','tipo_documento','doc_identidad','doc_eps','doc_vacunas','doc_hv'],
     agrupar: ['empresa','programa','sede','periodo','modalidad','estado_practica','eps'],
     fechas: [['vig','Práctica vigente entre (cruza con el rango)','fecha_inicio','fecha_fin'],['ini','Inicio de la práctica','fecha_inicio'],['fin','Fin de la práctica','fecha_fin'],['nac','Fecha de nacimiento','fecha_nacimiento']] },
   datos: { t: 'Aceptación de tratamiento de datos (estudiantes y empresas)', rpc: 'admin_inf_datos_personales',
@@ -103,7 +104,8 @@ function infKpis(rows){
     ['Estudiantes activos', infSuma(rows, 'estudiantes_activos')], ['Retirados', infSuma(rows, 'retirados')]];
   if(infTipo === 'cupos'){ const t = infSuma(rows, 'cupos_total'), o = infSuma(rows, 'cupos_ocupados'); return [['Líneas de cupo', n], ['Cupos', t], ['Ocupados', o], ['Libres', infSuma(rows, 'cupos_libres')], ['Ocupación', (t ? Math.round(100 * o / t) : 0) + '%']]; }
   if(infTipo === 'gestion') return [['Estudiantes', n], ['Con empresa', c(r => r.empresa)], ['Con fechas de práctica', c(r => r.fecha_inicio && r.fecha_fin)], ['Con EPS', c(r => r.eps)],
-    ['Con contacto de emergencia', c(r => r.contacto_emergencia && r.tel_emergencia)], ['Con dirección', c(r => r.direccion)]];
+    ['Con contacto de emergencia', c(r => r.contacto_emergencia && r.tel_emergencia)], ['Con dirección', c(r => r.direccion)],
+    ['Con los 4 documentos', c(r => r.doc_identidad && r.doc_identidad !== 'Falta' && r.doc_eps !== 'Falta' && r.doc_vacunas !== 'Falta' && r.doc_hv !== 'Falta')]];
   if(infTipo === 'datos') return [['Registros', n], ['Estudiantes', c(r => r.tipo === 'Estudiante')], ['Empresas', c(r => r.tipo === 'Empresa')], ['Aceptaron', c(r => r.estado === 'Aceptó')], ['Pendientes', c(r => r.estado === 'Pendiente')]];
   return [['Supervisores', n], ['Visitas activas', infSuma(rows, 'visitas_activas')], ['Finalizadas', infSuma(rows, 'visitas_finalizadas')], ['Canceladas', infSuma(rows, 'visitas_canceladas')], ['Estudiantes', infSuma(rows, 'estudiantes')]];
 }
@@ -172,7 +174,7 @@ function infDibujar(sinEnfoque){
         <label style="font-size:13px;"><input type="checkbox" ${infSel.horizontal ? 'checked' : ''} onchange="infSet('horizontal',this.checked)"> Hoja horizontal</label></div></div>
     <div class="card"><div class="section-bar teal">Vista previa · ${rows.length} registro(s)</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;">${kp.map(x => '<div style="border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 12px;min-width:90px;"><div style="font-size:20px;font-weight:700;">' + infE(x[1]) + '</div><div style="font-size:12px;color:var(--muted)">' + infE(x[0]) + '</div></div>').join('')}</div>
-      <div class="actions-row" style="justify-content:flex-start;gap:8px;"><button class="primary" onclick="infPdf()">📄 Descargar PDF</button><button class="ghost" onclick="infExcel()">📊 Descargar Excel</button></div>
+      <div class="actions-row" style="justify-content:flex-start;gap:8px;"><button class="primary" onclick="infPdf()">📄 Descargar PDF</button><button class="ghost" onclick="infExcel()">📊 Descargar Excel</button>${infTipo === 'gestion' ? '<button class="ghost" onclick="infPaquetes()">📦 Descargar documentos por empresa (ZIP)</button>' : ''}</div>
       ${infSel.cols.length ? '<div class="cupos-wrap"><table class="cupos-table aud-tabla"><thead><tr>' + hdr + '</tr></thead><tbody>' + (cuerpo || '<tr><td colspan="' + infSel.cols.length + '">Sin registros con estos filtros.</td></tr>') + '</tbody></table></div>' : '<p style="color:var(--danger)">Marca al menos una columna.</p>'}
       ${rows.length > MAX ? '<p class="helptext">La vista previa muestra los primeros ' + MAX + '; el PDF y el Excel llevan todos los registros.</p>' : ''}</div>`;
 }
@@ -260,4 +262,64 @@ async function infPdf(){
     const a = document.createElement('a'); a.href = url; a.download = 'informe-' + infTipo + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   }catch(e){ console.error(e); toast('No se pudo generar el PDF: ' + e.message, true); }
+}
+
+
+/* ---------- Paquetes de documentos (identidad, EPS, vacunas, hoja de vida) para entregar a los lugares de práctica ----------
+   Descarga un ZIP con una carpeta por EMPRESA y, dentro, una carpeta por estudiante con sus 4 archivos SEPARADOS y sin modificar (nada se une en un solo PDF).
+   Pide los archivos de a un estudiante; cada consulta queda en la auditoría. Máximo 60 estudiantes por vez: filtra por empresa para armar la solicitud de cada lugar. */
+const INF_PAQ_MAX = 60, INF_PAQ_TIPOS = [['identidad', '1-Documento de identidad'], ['eps', '2-Certificado EPS'], ['vacunas', '3-Carne de vacunas'], ['hv', '4-Hoja de vida']];
+let infPaqOcupado = false;
+const infCrcT = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const infCrc = b => { let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = infCrcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+/* ZIP sin compresión (los PDF ya vienen comprimidos); nombres en UTF-8 */
+function infZip(archivos){
+  const enc = new TextEncoder(), partes = [], central = []; let pos = 0; const d = new Date();
+  const hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), fecha = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  archivos.forEach(a => {
+    const nom = enc.encode(a.nombre), crc = infCrc(a.datos), n = a.datos.length;
+    const cab = new Uint8Array([0x50, 0x4B, 3, 4, 20, 0, 0, 8, 0, 0, ...u16(hora), ...u16(fecha), ...u32(crc), ...u32(n), ...u32(n), ...u16(nom.length), 0, 0]);
+    partes.push(cab, nom, a.datos);
+    central.push(new Uint8Array([0x50, 0x4B, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, ...u16(hora), ...u16(fecha), ...u32(crc), ...u32(n), ...u32(n), ...u16(nom.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(pos)]), nom);
+    pos += cab.length + nom.length + n;
+  });
+  const tam = central.reduce((a, b) => a + b.length, 0);
+  return new Blob([...partes, ...central, new Uint8Array([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...u16(archivos.length), ...u16(archivos.length), ...u32(tam), ...u32(pos), 0, 0])], { type: 'application/zip' });
+}
+const infNomArch = (t, max) => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._()-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 60) || 'sin-nombre';
+async function infPaquetes(){
+  if(infTipo !== 'gestion' || infPaqOcupado) return;
+  const rows = infFiltradas(), lista = (infGrupos(rows) ? infGrupos(rows).flatMap(g => g.filas) : rows);
+  if(!lista.length){ toast('No hay estudiantes con estos filtros.', true); return; }
+  if(lista.length > INF_PAQ_MAX){ toast('Son ' + lista.length + ' estudiantes: filtra (por ejemplo por empresa) para descargar máximo ' + INF_PAQ_MAX + ' por vez.', true); return; }
+  const completos = lista.filter(r => ['doc_identidad', 'doc_eps', 'doc_vacunas', 'doc_hv'].every(k => r[k] && r[k] !== 'Falta')).length;
+  if(!confirm('Se descargará un ZIP con los documentos de ' + lista.length + ' estudiante(s) (' + completos + ' con los 4 documentos), en una carpeta por empresa y los archivos separados. Son datos personales: úsalos solo para entregarlos al lugar de práctica. Cada consulta queda en la auditoría. ¿Continuar?')) return;
+  infPaqOcupado = true;
+  try{
+    const archivos = [], faltan = [], usados = new Set(); let sinDocs = 0;
+    for(let i = 0; i < lista.length; i++){
+      const r = lista[i]; toast('Reuniendo documentos… ' + (i + 1) + ' de ' + lista.length);
+      const { data, error } = await sb.rpc('admin_inf_gestion_docs', { p_documento: r.documento });
+      if(error) throw new Error(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste informe-gestion-documentos-etapa158.sql?)' : ''));
+      const por = {}; (data.docs || []).forEach(d => { por[d.tipo] = d; });
+      const nombre = infNomArch(((r.apellidos || '') + ' ' + (r.nombres || '')).trim() || data.nombre, 50) + ' - ' + infNomArch(r.documento, 20);
+      let base = infNomArch(r.empresa || 'Sin empresa', 50) + '/' + nombre; while(usados.has(base)) base += '_'; usados.add(base);
+      const falta = []; let n = 0;
+      INF_PAQ_TIPOS.forEach(([t, et]) => {
+        const d = por[t]; if(!d){ falta.push(et.slice(2)); return; }
+        const bin = atob(d.base64), by = new Uint8Array(bin.length); for(let k = 0; k < bin.length; k++) by[k] = bin.charCodeAt(k);
+        archivos.push({ nombre: base + '/' + et + '.pdf', datos: by }); n++;
+      });
+      if(!n) sinDocs++;
+      if(falta.length) faltan.push((r.empresa || 'Sin empresa') + ' · ' + nombre + ' · le falta: ' + falta.join(', '));
+    }
+    if(!archivos.length) throw new Error('Ninguno de los estudiantes tiene documentos subidos.');
+    if(faltan.length) archivos.push({ nombre: 'FALTANTES.txt', datos: new TextEncoder().encode('Estudiantes con documentos pendientes (' + new Date().toLocaleString('es-CO') + ')\r\n\r\n' + faltan.join('\r\n') + '\r\n') });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(infZip(archivos));
+    const emp = infSel.f && infSel.f.empresa ? '-' + infNomArch(infSel.f.empresa, 30).replace(/ /g, '-') : '';
+    a.download = 'documentos-por-empresa' + emp + '-' + new Date().toISOString().slice(0, 10) + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('ZIP listo: ' + lista.length + ' estudiante(s)' + (faltan.length ? ' · ' + faltan.length + ' con documentos pendientes (ver FALTANTES.txt)' : ''));
+  }catch(e){ toast(e.message || 'No se pudieron reunir los documentos', true); }
+  finally{ infPaqOcupado = false; }
 }
