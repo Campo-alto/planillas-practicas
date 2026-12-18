@@ -17,8 +17,20 @@ function nrMeses(x){
   return con.map(m => `<div style="margin:2px 0;white-space:nowrap;"><b>Mes ${m.mes}</b> · Ser ${n(m.ser)} · Desemp. ${n(m.desempeno)} · Producto ${n(m.producto)} · Conoc. ${n(m.conocimiento)} ` +
     (m.firma ? '<span class="cor-est">✍ firmada</span> ' : '<span class="cor-est cor-pendiente">sin firma</span> ') + (m.subido ? '<span class="cor-est">📤 subida</span>' : '') + (m.bloqueado ? ' 🔒' : '') + '</div>').join('');
 }
+function nrVisitas(x){
+  const v = x.visitas || {}; if(!v.v1_fecha && !v.v2_fecha) return '';
+  const si = b => b ? '✍ firmada' : 'sin firma', yn = r => r === 'SI' ? 'Sí' : (r === 'NO' ? 'No' : '—');
+  let h = '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,#ddd);white-space:normal;"><b>Visitas de supervisión</b>';
+  if(v.v1_fecha) h += '<div>Visita 1 · ' + nrE(v.v1_fecha) + ' · ' + nrE(v.v1_supervisor || '—') + ' · jefe: ' + si(v.v1_firma_jefe) + ' · estudiante: ' + si(v.v1_firma_estudiante) + ' · supervisor: ' + si(v.v1_firma_supervisor) + '</div>';
+  if(v.v2_fecha) h += '<div>Visita 2 · ' + nrE(v.v2_fecha) + ' · ' + nrE(v.v2_supervisor || '—') + '</div>' +
+    '<div><b>Respuestas del jefe inmediato:</b> ¿Las funciones cubren las necesidades del servicio? <b>' + yn(v.jefe_funciones) + '</b> · ¿Sus conocimientos las cubren? <b>' + yn(v.jefe_conocimientos) + '</b> · firma del jefe: ' + si(v.jefe_firma) + '</div>' +
+    (v.jefe_comentarios ? '<div><b>Comentarios del jefe:</b> ' + nrE(v.jefe_comentarios) + '</div>' : '');
+  return h + '</div>';
+}
 function nrVerificacion(x){
   const hayNotas = (x.meses || []).some(m => [m.ser, m.desempeno, m.producto, m.conocimiento].some(v => Number(v) > 0));
+  const v = x.visitas || {};
+  if(!hayNotas && (v.v1_fecha || v.v2_fecha)) return '<span class="cor-est" title="En RAP y RLP la evaluación del jefe inmediato se registra en las visitas de supervisión">✅ Evaluación del jefe en las visitas' + (v.v2_fecha && v.jefe_firma ? ' (firmada)' : '') + '</span>';
   if(hayNotas && !x.guardados) return '<span class="cor-est cor-pendiente" title="Hay notas en la planilla pero no hay registro de quién las guardó (pudieron guardarse antes de llevar este registro)">⚠ Notas sin registro de guardado</span>';
   if(!hayNotas && x.guardados) return '<span class="cor-est cor-pendiente" title="La empresa guardó, pero hoy la planilla no tiene calificaciones">⚠ Guardó, pero no hay calificaciones</span>';
   return '<span class="cor-est">✅ Guardadas</span>';
@@ -32,7 +44,7 @@ function nrPintar(){
   b.innerHTML = `<div class="cupos-wrap" style="max-height:72vh;overflow:auto;"><table class="cupos-table aud-tabla" style="overflow:visible!important;"><thead><tr>
     ${['Estudiante','Empresa','Notas en la planilla','Último guardado','Verificación',''].map(h=>`<th style="position:sticky;top:0;z-index:2;background:var(--teal-50,#E8F0EF);">${h}</th>`).join('')}</tr></thead><tbody>
     ${L.map(x=>`<tr><td><b>${nrE(x.nombre)}</b><br><span class="aud-ref">${nrE(x.documento)} · ${nrE(x.modalidad||'')}</span><br><span class="cor-est">${nrE(NR_TIPOS[x.tipo || 'general'])}</span><br><span class="aud-ref">${nrE(x.programa||'')}</span></td>
-      <td>${nrE(x.empresa||'—')}</td><td>${nrMeses(x)}</td>
+      <td>${nrE(x.empresa||'—')}</td><td>${nrMeses(x)}${nrVisitas(x)}</td>
       <td class="aud-nw">${x.ultimo_guardado ? nrFecha(x.ultimo_guardado) + '<br><span class="aud-ref">por ' + nrE(x.guardado_por||'—') + '</span><br><span class="aud-ref">' + nrE(x.guardados) + ' guardado(s)</span>' : '<span class="aud-ref">Sin registro</span>'}</td>
       <td>${nrVerificacion(x)}</td>
       <td class="aud-nw">${typeof npVer === 'function' ? `<button class="ghost" onclick="npVer('${nrE(x.documento)}')">Ver planilla</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
