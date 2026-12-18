@@ -87,11 +87,30 @@ async function caCargarEstudiante(){
   catch(e){ el.innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; return; }
   const antes = caGateOk; caGateOk = !!(caEst && caEst.aplica && caEst.inscripcion && caEst.inscripcion.estado === 'contratado');
   if(antes !== true && caGateOk === true && typeof organizarPestanasEstudiante === 'function'){ setTimeout(()=>{ organizarPestanasEstudiante(); showEstTab('ca'); }, 0); }
+  caResps = [];
+  if(caEst && caEst.aplica && caEst.inscripcion){ try{ caResps = await caRpc('est_ca_respuestas', { p_token: state.token }) || []; }catch(_){ caResps = []; } }
   caContrato = null;
   if(caEst && caEst.postulacion && caEst.postulacion.estado === 'seleccionado'){ try{ caContrato = await caRpc('est_ca_contrato_info', { p_token: state.token }); }catch(_){ caContrato = null; } }
   caRenderEstudiante();
 }
-var caContrato = null;
+var caContrato = null, caResps = [];
+function caFechaCorta(t){ try{ return new Date(t).toLocaleString('es-CO', { timeZone:'America/Bogota', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }catch(_){ return ''; } }
+/* Casilla para que el estudiante responda a la observación de la institución (la respuesta le llega al administrador) */
+function caRespHtml(d){
+  const i = d && d.inscripcion; if(!i || i.estado === 'contratado') return '';
+  const hist = (caResps || []).slice(0, 3).map(r => `<div style="font-size:12.5px;margin-top:4px;white-space:pre-line;"><span class="aud-ref">${esc(caFechaCorta(r.creado))}${r.leida ? ' · ✔ vista por la institución' : ' · enviada'}</span><br>${esc(r.texto)}</div>`).join('');
+  return `<div class="note-box" style="margin:10px 0;"><b>💬 Responder a la institución</b>
+    <p class="helptext" style="margin:2px 0 6px;">Si ya resolviste la novedad (pagos, notas u otra), escríbelo aquí. Le llega directo a la institución.</p>
+    <textarea class="cp-in" id="caRespTxt" rows="3" maxlength="600" placeholder="Ej.: Ya estoy al día con mis pagos y mis notas." style="width:100%;"></textarea>
+    <div class="actions-row" style="margin-top:6px;"><button class="primary" onclick="caEnviarResp()">Enviar respuesta</button></div>
+    ${hist ? '<div style="margin-top:8px;"><b>Tus últimas respuestas:</b>' + hist + '</div>' : ''}</div>`;
+}
+async function caEnviarResp(){
+  const t = document.getElementById('caRespTxt'); const v = t ? t.value.trim() : '';
+  if(v.length < 3) return toast('Escribe tu respuesta antes de enviar.', true);
+  try{ await caRpc('est_ca_responder', { p_token: state.token, p_texto: v }); toast('Respuesta enviada a la institución'); caCargarEstudiante(); }
+  catch(e){ toast(e.message, true); }
+}
 function caLeerB64(file){ return new Promise((ok, mal)=>{ const r = new FileReader(); r.onerror = ()=>mal(new Error('No se pudo leer el archivo')); r.onload = ()=>{ const t = String(r.result || ''); ok(t.slice(t.indexOf(',') + 1)); }; r.readAsDataURL(file); }); }
 function caContratoEstHtml(){
   const c = caContrato || { estado:'sin_subir' };
@@ -136,10 +155,10 @@ function caSiguientePaso(d){
   if(nOf) return { t:'accion', ic:'👉', ti:'Tu siguiente paso: POSTULARTE a una oferta', tx:'Tu hoja de vida ya está lista, pero todavía NO te has postulado. Elige una de las ofertas de abajo y pulsa el botón «Postularme a esta oferta».' };
   return { t:'espera', ic:'⏳', ti:'Por ahora no hay ofertas para tu programa', tx:'Tu hoja de vida ya está lista. No tienes que hacer nada: cuando una empresa tenga una oferta abierta para tu programa aparecerá aquí con su botón «Postularme». Vuelve a revisar en unos días; las empresas también pueden llamarte a entrevista.' };
 }
-function caSiguienteHtml(d){
+function caSiguienteHtml(d, vistaAdmin){
   const n = caSiguientePaso(d); if(!n) return '';
   const ob = d.inscripcion && d.inscripcion.estado !== 'no_apto' && d.inscripcion.estado !== 'contratado' ? String(d.inscripcion.observacion || '').trim() : '';
-  return `<div class="ca-sig ca-sig-${n.t}"><span class="ca-sig-ic">${n.ic}</span><div><b>${esc(n.ti)}</b><p>${esc(n.tx)}</p>${ob ? `<div class="note-box" style="margin-top:8px;white-space:pre-line;"><b>Observaciones de la institución:</b>\n${esc(ob)}</div>` : ''}</div></div>`;
+  return `<div class="ca-sig ca-sig-${n.t}"><span class="ca-sig-ic">${n.ic}</span><div><b>${esc(n.ti)}</b><p>${esc(n.tx)}</p>${ob ? `<div class="note-box" style="margin-top:8px;white-space:pre-line;"><b>Observaciones de la institución:</b>\n${esc(ob)}</div>` : ''}</div></div>` + (vistaAdmin ? '' : caRespHtml(d));
 }
 function caLineaHtml(estado){
   const E = ['postulado','entrevista','seleccionado','contratado'], T = ['Postulado','Entrevista','Seleccionado','Contratado'];
@@ -583,6 +602,7 @@ async function caAdmPintar(){
   const fn = { ins:'admin_ca_inscripciones', emp:'admin_ca_empresas', ofe:'admin_ca_ofertas', pro:'admin_ca_postulaciones' }[caAdmTab];
   if(caAdmTab==='pro'){ caCartasAdm = {}; try{ (await caRpc('admin_ca_cartas')).forEach(c=>{ caCartasAdm[c.post] = c; }); }catch(_){} }
   if(caAdmTab==='pro'){ caContratosAdm = {}; try{ (await caRpc('admin_ca_contratos')).forEach(c=>{ caContratosAdm[c.post] = c; }); }catch(_){} try{ (await caRpc('admin_ca_contratos_extra')).forEach(c=>{ if(caContratosAdm[c.post]) Object.assign(caContratosAdm[c.post], { previo:c.previo, carta:c.carta }); }); }catch(_){} }
+  if(caAdmTab==='ins'){ caRespAdm = {}; try{ (await caRpc('admin_ca_respuestas') || []).forEach(r => { (caRespAdm[r.documento] = caRespAdm[r.documento] || []).push(r); }); }catch(_){} }
   try{ caAdmFull[caAdmTab] = await caRpc(fn); }catch(e){ document.getElementById('caAdmBody').innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; return; }
   caAdmFiltroPintar();
   caAdmAplicar();
@@ -632,16 +652,26 @@ function caAdmExportar(f){
   const rows = L.map(defs.r);
   if(f==='pdf') pdfTablaDescargar({ titulo: defs.t, archivo: defs.a, head: defs.h, rows }); else ieDescargarXlsx(defs.a, defs.h, rows, 'Datos', defs.t);
 }
+var caRespAdm = {};
+function caRespAdmHtml(doc){
+  const L = caRespAdm[doc]; if(!L || !L.length) return '';
+  const nueva = L.some(r => !r.leida);
+  return `<div class="note-box" style="margin-top:6px;${nueva ? 'background:#FFF6DC;border-color:#F0D98A;' : ''}"><b>💬 Respuesta del estudiante${nueva ? ' · <span style="color:#8A5A00;">Nueva</span>' : ''}</b>` +
+    L.slice(0, 3).map(r => `<div style="font-size:12.5px;margin-top:4px;white-space:pre-line;"><span class="aud-ref">${esc(caFechaCorta(r.creado))}${r.leida ? ' · leída' : ''}</span><br>${esc(r.texto)}</div>`).join('') +
+    (nueva ? `<div class="actions-row" style="margin-top:6px;"><button class="ghost cp-del" onclick="caAdmRespLeida('${esc(doc)}')">✔ Marcar como leída</button></div>` : '') + '</div>';
+}
+async function caAdmRespLeida(doc){ try{ await caRpc('admin_ca_respuesta_leida', { p_documento: doc }); caAdmPintar(); }catch(e){ toast(e.message, true); } }
 function caAdmInfo(id){ return document.getElementById(id); }
 
 function caAdmIns(){
   const L = caAdmData.ins; const b = caAdmInfo('caAdmBody');
   if(!L.length){ b.innerHTML = '<p class="helptext">Todavía no hay inscripciones.</p>'; return; }
-  b.innerHTML = caExpBar() + `<div class="cupos-wrap"><table class="cupos-table ca-tabla" style="min-width:700px"><thead><tr><th>Estudiante</th><th>Programa</th><th class="cp-c">Sem.</th><th>Pagos verificados</th><th>Decisión</th><th>Observación</th><th class="cp-c">Hoja de vida</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
+  const nResp = Object.keys(caRespAdm).filter(k => caRespAdm[k].some(r => !r.leida)).length;
+  b.innerHTML = caExpBar() + (nResp ? `<div class="note-box" style="margin-bottom:10px;background:#FFF6DC;border-color:#F0D98A;">💬 <b>${nResp}</b> estudiante(s) respondieron a tus observaciones y falta marcarlas como leídas (busca «Respuesta del estudiante · Nueva»).</div>` : '') + `<div class="cupos-wrap"><table class="cupos-table ca-tabla" style="min-width:700px"><thead><tr><th>Estudiante</th><th>Programa</th><th class="cp-c">Sem.</th><th>Pagos verificados</th><th>Decisión</th><th>Observación</th><th class="cp-c">Hoja de vida</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
     <td class="cp-prog"><b>${esc(x.nombre)}</b><br><small>${esc(x.documento)}</small></td><td>${esc(x.programa||'—')}</td><td class="cp-c">${esc(x.semestre||'—')}</td>
     <td><label class="lista-chk"><input type="checkbox" id="ins-p-${x.documento}" ${x.pagos?'checked':''} ${x.estado==='contratado'?'disabled':''}> Pagos al día</label></td>
     <td>${x.estado==='contratado'?caChip('contratado'):`<select class="cp-in ca-dec" id="ins-e-${x.documento}"><option value="pendiente" ${x.estado==='pendiente'?'selected':''}>Pendiente</option><option value="apto" ${x.estado==='apto'?'selected':''}>Apto</option><option value="no_apto" ${x.estado==='no_apto'?'selected':''}>No apto</option></select>`}</td>
-    <td class="ca-obs-td"><textarea class="cp-in ca-obs" id="ins-o-${x.documento}" rows="3" maxlength="500" placeholder="• Escribe cada punto en una línea (Enter = nueva viñeta)" oninput="caObsAuto(this)" onfocus="caObsFmt(this,true)" onblur="caObsFmt(this,false)" onkeydown="caObsEnter(event,this)" ${x.estado==='contratado'?'disabled':''}>${esc(x.observacion||'')}</textarea></td>
+    <td class="ca-obs-td"><textarea class="cp-in ca-obs" id="ins-o-${x.documento}" rows="3" maxlength="500" placeholder="• Escribe cada punto en una línea (Enter = nueva viñeta)" oninput="caObsAuto(this)" onfocus="caObsFmt(this,true)" onblur="caObsFmt(this,false)" onkeydown="caObsEnter(event,this)" ${x.estado==='contratado'?'disabled':''}>${esc(x.observacion||'')}</textarea>${caRespAdmHtml(x.documento)}</td>
     <td class="cp-c">${x.hv_completa?'<span class="cupo-chip cupo-ok">Completa</span>':'<span class="cupo-chip cupo-low">Pendiente</span>'}</td>
     <td><div class="ca-acc-col"><button class="ghost cp-del" onclick="caAdmVerComoEst('${x.documento}')">👁 Ver como estudiante</button>${x.estado==='contratado'?'':`<button class="primary cp-del" onclick="caAdmVerificar('${x.documento}')">Guardar</button>`}<button class="ghost cp-del" style="color:var(--danger)" onclick="caAdmEliminar('inscripcion','${x.documento}',${x.estado==='contratado'})">🗑 Eliminar</button></div></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -939,7 +969,7 @@ async function caAdmVerComoEst(doc){
   d.__soloVer = true;
   const i = d.inscripcion;
   let h = `<div class="note-box" style="background:#EEF3FB;border-color:#C9D8F0;color:#24478F;">👁 <b>Vista de solo lectura.</b> Así ve el estudiante <b>${esc(d.nombre||doc)}</b> (${esc(doc)}) su proceso. Programa: <b>${esc(d.programa||'—')}</b>. No puedes hacer cambios desde aquí.</div>
-    <div class="section-bar teal" style="margin-top:12px;">Contrato de aprendizaje</div>` + caPasosHtml(d) + caSiguienteHtml(d) +
+    <div class="section-bar teal" style="margin-top:12px;">Contrato de aprendizaje</div>` + caPasosHtml(d) + caSiguienteHtml(d, true) +
     (i && (i.estado === 'pendiente' || i.estado === 'apto') ? '<div class="note-box" style="margin-top:12px;"><b>📄 ¿Ya firmaste tu contrato de aprendizaje?</b><p class="helptext" style="margin:6px 0 0;">Esta tarjeta la ve el estudiante aquí, antes de la hoja de vida: si ya firmó antes del módulo, elige la empresa y sube la <b>carta de fechas</b> y el <b>contrato firmado</b> (2 PDF). No necesita hoja de vida ni postularse. Tú los revisas en Contrato de aprendizaje → Procesos.</p></div>' : '');
   if(i && i.estado === 'apto' && i.hv_completa) h += caProcesoEstudiante(d);
   else if(i && i.estado === 'contratado') h += '';
