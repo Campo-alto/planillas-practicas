@@ -41,14 +41,14 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
       el.querySelectorAll('.ca-sig, .ca-pasos').forEach(n=>n.remove());   // «pulsa Inscribirme…» ya no aplica: primero elige A o B
     }
     const c = document.getElementById('cpCuerpo');
-    if(caEst && caEst.__soloVer){ c.innerHTML = '<p class="helptext" style="margin:0;">Vista previa: el estudiante ve dos opciones grandes: <b>A · todavía no he firmado contrato</b> (hace el proceso completo) y <b>B · ya firmé</b> (sube la carta de fechas y el contrato firmado, sin hoja de vida ni postulación). Tú los revisas en Contrato de aprendizaje → Procesos.</p>'; return; }
+    if(caEst && caEst.__soloVer){ c.innerHTML = '<p class="helptext" style="margin:0;">Vista previa: el estudiante ve dos opciones grandes: <b>A · todavía no he firmado contrato</b> (hace el proceso completo) y <b>B · ya firmé</b> (sube su contrato firmado, sin hoja de vida ni postulación; la carta de fechas la sube la institución). Tú los revisas en Contrato de aprendizaje → Procesos.</p>'; return; }
     let est;
     try{ est = await caRpc('est_ca_previo_estado', { p_token: state.token }); }
     catch(e){ c.innerHTML = '<span style="color:var(--danger)">' + esc(e.message) + falta(e) + '</span>'; return; }
     if(est.estado === 'otro' || est.estado === 'aceptado'){ box.remove(); return; }
     if(est.estado === 'pendiente'){
       Array.from(el.children).forEach(h=>{ if(h !== box && !h.classList.contains('section-bar')) h.style.display = 'none'; });   // ya envió: se oculta el resto del proceso largo
-      c.innerHTML = '<div class="note-box" style="background:#EAF6F0;border-color:#BFE3D0;color:#1E6B4A;"><b>✅ Listo: ya enviaste tu carta de fechas y tu contrato firmado</b>' + (est.empresa && est.empresa !== CP_SIN ? ' (' + esc(est.empresa) + ')' : '') + '.<br>No tienes que hacer nada más por ahora. La asistente los está revisando; cuando los acepte se habilitarán tus planillas y te avisaremos por correo y en la plataforma.</div>'; return;
+      c.innerHTML = '<div class="note-box" style="background:#EAF6F0;border-color:#BFE3D0;color:#1E6B4A;"><b>✅ Listo: ya enviaste tu contrato firmado</b>' + (est.empresa && est.empresa !== CP_SIN ? ' (' + esc(est.empresa) + ')' : '') + '.<br>No tienes que hacer nada más por ahora. La asistente los está revisando; cuando los acepte se habilitarán tus planillas y te avisaremos por correo y en la plataforma.</div>'; return;
     }
     const devuelto = est.estado === 'rechazado';
     const empezar = sinInsc ? '<button class="primary" type="button" onclick="caInscribirme()">Quiero empezar el proceso</button>'
@@ -59,34 +59,32 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
         '<div class="cp-op cp-a"><div class="cp-tit">🟢 A · TODAVÍA NO he firmado contrato</div><div class="cp-sub">Aún no tengo empresa. Quiero que me ayuden a conseguirla.</div>' +
           '<div class="cp-pasos"><b>Tendrás que:</b> inscribirte → esperar que verifiquen tus pagos → llenar tu hoja de vida → postularte a ofertas de empresas.</div>' + empezar + '</div>' +
         '<div class="cp-op cp-b"><div class="cp-tit">🔵 B · YA firmé mi contrato con una empresa</div><div class="cp-sub">Ya tengo el contrato firmado por mí y por la empresa.</div>' +
-          '<div class="cp-pasos"><b>Solo necesitas 2 archivos PDF:</b> tu carta de fechas y tu contrato firmado. No haces hoja de vida ni postulaciones.</div>' +
-          '<button class="primary" type="button" onclick="cpAbrirForm()">Subir mis 2 documentos</button></div>' +
+          '<div class="cp-pasos"><b>Solo necesitas 1 archivo PDF:</b> tu contrato firmado. La carta de fechas la sube la institución. No haces hoja de vida ni postulaciones.</div>' +
+          '<button class="primary" type="button" onclick="cpAbrirForm()">Subir mi contrato firmado</button></div>' +
       '</div>' +
       '<div id="cpForm" style="display:' + (devuelto ? 'block' : 'none') + ';border:2px solid #9db9d6;border-radius:14px;padding:14px;background:#f8fbfe;">' +
-        '<div class="cp-tit" style="margin-bottom:6px;">🔵 Sube tus 2 documentos</div>' +
+        '<div class="cp-tit" style="margin-bottom:6px;">🔵 Sube tu contrato firmado</div>' +
         '<p class="helptext" style="margin:0 0 8px;">Cada archivo debe ser PDF y pesar máximo 3 MB. <b>No tienes que escribir el nombre de la empresa</b>: la institución lo registra al revisar.</p>' +
-        '<div class="field-row"><div class="field"><label>1) Carta de fechas (PDF) *</label><input type="file" id="cpCarta" accept="application/pdf,.pdf"></div>' +
-        '<div class="field"><label>2) Contrato firmado (PDF) *</label><input type="file" id="cpArch" accept="application/pdf,.pdf"></div></div>' +
+        '<div class="field-row"><div class="field"><label>Contrato firmado (PDF) *</label><input type="file" id="cpArch" accept="application/pdf,.pdf"></div></div>' +
         '<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:8px 0;"><input type="checkbox" id="cpOk" style="margin-top:3px;"> <span>Declaro que el contrato que adjunto está firmado por mí y por la empresa.</span></label>' +
-        '<div class="actions-row" style="justify-content:flex-start;"><button class="primary" id="cpEnviar" type="button" onclick="cpSubir(' + (devuelto ? 'true' : 'false') + ')">⬆ Enviar mis documentos</button></div>' +
-        '<p class="helptext" style="margin:8px 0 0;">Después de enviarlos, la institución verifica tus pagos y revisa los documentos. Te avisamos por correo.</p>' +
+        '<div class="actions-row" style="justify-content:flex-start;"><button class="primary" id="cpEnviar" type="button" onclick="cpSubir(' + (devuelto ? 'true' : 'false') + ')">⬆ Enviar mi contrato</button></div>' +
+        '<p class="helptext" style="margin:8px 0 0;">Después de enviarlos, la institución verifica tus pagos, sube tu carta de fechas y revisa el contrato. Te avisamos por correo.</p>' +
       '</div>';
   }
   window.cpAbrirForm = function(){ const f = document.getElementById('cpForm'); if(!f) return; f.style.display = 'block'; f.scrollIntoView({ behavior:'smooth', block:'center' }); };
   window.cpSeguir = function(){ const f = document.getElementById('cpForm'); if(f) f.style.display = 'none'; const x = document.getElementById('estCaCard'); const sig = x && x.querySelector('.ca-sig'); (sig || x).scrollIntoView({ behavior:'smooth', block:'start' }); };
   window.cpSubir = async function(devuelto){
     const m = document.getElementById('cpMsg'), ok = document.getElementById('cpOk'), btn = document.getElementById('cpEnviar');
-    const a = document.getElementById('cpArch').files[0], k = document.getElementById('cpCarta').files[0];
+    const a = document.getElementById('cpArch').files[0];
     const fallo = t=>{ m.innerHTML = '<span style="color:var(--danger)">' + esc(t) + '</span>'; };
-    if(!k) return fallo('Falta la carta de fechas (PDF).');
     if(!a) return fallo('Falta el contrato firmado (PDF).');
     if(!ok.checked) return fallo('Marca la declaración de que el contrato está firmado por ambas partes.');
-    for(const f of [k, a]){ if(!/\.pdf$/i.test(f.name)) return fallo('Los dos archivos deben ser PDF.'); if(f.size > 3 * 1048576) return fallo('«' + f.name + '» pesa más de 3 MB. Comprímelo e inténtalo de nuevo.'); }
+    for(const f of [a]){ if(!/\.pdf$/i.test(f.name)) return fallo('El archivo debe ser PDF.'); if(f.size > 3 * 1048576) return fallo('«' + f.name + '» pesa más de 3 MB. Comprímelo e inténtalo de nuevo.'); }
     btn.disabled = true; m.innerHTML = '<span style="color:var(--muted)">Subiendo…</span>';
     try{
-      await caRpc('est_ca_previo_subir', { p_token: state.token, p_empresa: null, p_nombre: a.name, p_base64: await caLeerB64(a), p_carta_nombre: k.name, p_carta_base64: await caLeerB64(k) });
+      await caRpc('est_ca_previo_subir', { p_token: state.token, p_empresa: null, p_nombre: a.name, p_base64: await caLeerB64(a), p_carta_nombre: null, p_carta_base64: null });
       try{ sb.functions.invoke('enviar-correo', { body:{ action:'notificar_solicitud' } }).then(()=>{}, ()=>{}); }catch(_){}
-      toast('Carta y contrato enviados a la institución'); await caCargarEstudiante();
+      toast('Contrato enviado a la institución'); await caCargarEstudiante();
     }catch(e){ btn.disabled = false; fallo(e.message + falta(e)); }
   };
 
