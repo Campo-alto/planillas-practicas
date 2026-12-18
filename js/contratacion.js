@@ -781,18 +781,47 @@ async function caAdmOfEstado(id, estado){
   try{ await caRpc('admin_ca_oferta_estado', { p_id: id, p_estado: estado, p_funciones_ok: caAdmInfo('of-f-'+id).checked, p_obs: caAdmInfo('of-o-'+id).value }); toast('Solicitud actualizada'); caAdmPintar(); }catch(e){ toast(e.message, true); }
 }
 
+var caAdmVista = 'fichas';
+function caAdmSetVista(v){ caAdmVista = v === 'tabla' ? 'tabla' : 'fichas'; try{ localStorage.setItem('caAdmVista', caAdmVista); }catch(_){} caAdmPro(); }
+function caAdmVistaBar(){
+  return `<div class="lista-acc" style="margin:0 0 8px;justify-content:flex-start;gap:6px;flex-wrap:wrap;"><span class="helptext" style="margin:0 6px 0 0;">Ver como:</span>
+    <button class="${caAdmVista==='fichas'?'primary':'ghost'}" onclick="caAdmSetVista('fichas')">🗂 Fichas</button><button class="${caAdmVista==='tabla'?'primary':'ghost'}" onclick="caAdmSetVista('tabla')">▦ Tabla</button>
+    <button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir(); else toast('Falta subir js/notas-registradas.js', true)">📊 Notas que registraron las empresas</button></div>`;
+}
+function caAdmAccionesProc(x){
+  return (['postulado','entrevista','seleccionado'].includes(x.estado) ? `<button class="primary" onclick="caAdmMarcarContratado('${x.id}')" title="Deja al estudiante como contratado para que se generen sus planillas">✅ Marcar contratado</button> <button class="ghost" onclick="caAdmLiberar('${x.id}')" title="Deja libre al estudiante y conserva el historial">🔓 Liberar</button> ` : '') +
+    `<button class="ghost" style="color:var(--danger)" onclick="caAdmEliminar('proceso','${x.id}',${x.estado==='contratado'})">🗑 ${x.estado==='contratado'?'Quitar contratación':'Eliminar'}</button>`;
+}
+function caAdmProTabla(L){
+  const carta = x => { if(!['seleccionado','contratado'].includes(x.estado)) return '—'; const c = caCartasAdm[x.id]; return !c ? 'No solicitada' : (c.lista ? '✅ Lista' : '⏳ Faltan fechas'); };
+  const contr = x => { if(x.estado === 'contratado') return '✅ Contratado'; if(x.estado !== 'seleccionado') return '—'; const c = caContratosAdm[x.id]; return !c ? '⏳ Sin contrato' : ({ pendiente:'📄 Por revisar', aceptado:'✅ Aceptado', rechazado:'↩ Devuelto' }[c.estado] || esc(c.estado)); };
+  return `<div class="cupos-wrap" style="max-height:70vh;overflow:auto;"><table class="cupos-table" style="overflow:visible!important;"><thead><tr>
+    ${['Estudiante','Programa','Empresa','Cargo','Estado','Origen','Fecha','Carta de fechas','Contrato','Acciones'].map(h=>`<th style="position:sticky;top:0;z-index:2;background:var(--teal-50,#E8F0EF);">${h}</th>`).join('')}</tr></thead><tbody>
+    ${L.map(x=>`<tr><td><b>${esc(x.nombre)}</b><br><span class="aud-ref">${esc(x.documento)}</span></td><td>${esc(x.programa||'—')}</td><td>${esc(x.empresa)}</td><td>${esc(x.cargo)}</td>
+      <td>${caChip(x.estado)}</td><td>${x.origen==='estudiante'?'Se postuló':'La empresa lo llamó'}</td><td class="aud-nw">${caFmt(x.desde)}</td><td>${carta(x)}</td><td>${contr(x)}</td>
+      <td><div class="ca-acc-col">${caAdmAccionesProc(x)}${x.estado==='contratado'?'':''}<button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button></div></td></tr>`).join('')}</tbody></table></div>`;
+}
+async function caAdmMarcarContratado(id){
+  const m = prompt('¿Marcar a este estudiante como CONTRATADO?\n\nQueda contratado y su empresa ya puede diligenciar la planilla. Se le avisa al estudiante y queda en Auditoría. Si ya había subido el contrato firmado, ese se revisa aparte.\n\nMotivo (opcional):');
+  if(m === null) return;
+  try{ await caRpc('admin_ca_marcar_contratado', { p_post: id, p_motivo: m }); toast('Estudiante marcado como contratado'); caAdmPintar(); }catch(e){ toast(e.message, true); }
+}
 function caAdmPro(){
+  try{ const v = localStorage.getItem('caAdmVista'); if(v === 'tabla' || v === 'fichas') caAdmVista = v; }catch(_){}
   const L = caAdmData.pro; const b = caAdmInfo('caAdmBody');
   if(!L.length){ b.innerHTML = '<p class="helptext">Aún no hay postulaciones.</p>'; return; }
   const sel = L.filter(x=>x.estado==='seleccionado').length;
-  b.innerHTML = caExpBar() + (sel ? `<div class="note-box" style="margin-bottom:10px">📋 <b>${sel}</b> estudiante(s) seleccionado(s) por la empresa. La contratación se confirma al <b>aceptar el contrato firmado</b> que sube cada estudiante.</div>` : '') +
+  if(caAdmVista === 'tabla'){
+    b.innerHTML = caExpBar() + caAdmVistaBar() + (sel ? `<div class="note-box" style="margin-bottom:10px">📋 <b>${sel}</b> estudiante(s) seleccionado(s). Si la empresa no confirma, usa <b>✅ Marcar contratado</b> para que se generen las planillas.</div>` : '') + caAdmProTabla(L);
+    return;
+  }
+  b.innerHTML = caExpBar() + caAdmVistaBar() + (sel ? `<div class="note-box" style="margin-bottom:10px">📋 <b>${sel}</b> estudiante(s) seleccionado(s) por la empresa. La contratación se confirma al <b>aceptar el contrato firmado</b> que sube cada estudiante, o con <b>✅ Marcar contratado</b> si la empresa no la confirma.</div>` : '') +
     `<div class="ca-fichas">${L.map(x=>caFicha(esc(x.nombre), caChip(x.estado), [
       caFila('Estudiante', '<b>'+esc(x.nombre)+'</b>'), caFila('Documento', esc(x.documento)), caFila('Programa', esc(x.programa||'—')),
       caFila('Empresa', esc(x.empresa)), caFila('Cargo', esc(x.cargo)),
       caFila('Origen', x.origen==='estudiante'?'Se postuló':'La empresa lo llamó'), caFila('Fecha', caFmt(x.desde)), caFila('Carta de fechas', caCartaAdmHtml(x))],
       (x.estado==='seleccionado' ? caContratoAdmHtml(x) : '') +
-      (['postulado','entrevista','seleccionado'].includes(x.estado) ? `<button class="ghost" onclick="caAdmLiberar('${x.id}')" title="Deja libre al estudiante y conserva el historial">🔓 Liberar</button>` : '') +
-      `<button class="ghost" style="color:var(--danger)" onclick="caAdmEliminar('proceso','${x.id}',${x.estado==='contratado'})">🗑 ${x.estado==='contratado'?'Quitar contratación':'Eliminar'}</button>`)).join('')}</div>`;
+      caAdmAccionesProc(x) + ` <button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button>`)).join('')}</div>`;
 }
 var caContratosAdm = {};
 function caContratoAdmHtml(x){
@@ -852,7 +881,7 @@ async function caAdmContratoDecidir(id, aceptar){
   try{ await caRpc('admin_ca_contrato_decidir', { p_post: id, p_aceptar: aceptar, p_obs: obs }); toast(aceptar ? 'Contrato aceptado: contratación confirmada y planillas habilitadas' : 'Contrato devuelto al estudiante'); caAdmPintar(); }
   catch(e){ toast(e.message + (/does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste contrato-firmado-etapa40.sql?)' : ''), true); }
 }
-async function caAdmConfirmar(id){ toast('La contratación se confirma al aceptar el contrato firmado del estudiante.', true); }
+async function caAdmConfirmar(id){ return caAdmMarcarContratado(id); }
 
 /* ---- Acceso «Empresa»: elegir el tipo de contrato (todas las modalidades) para llevar a cada quien a su lugar ---- */
 (function(){
