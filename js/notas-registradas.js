@@ -27,9 +27,14 @@ function nrVisitas(x){
     (v.jefe_comentarios ? '<div><b>Comentarios del jefe:</b> ' + nrE(v.jefe_comentarios) + '</div>' : '');
   return h + '</div>';
 }
+function nrRechazo(x){
+  if(!x.rechazos) return '';
+  return '<div style="margin-bottom:4px;"><span class="cor-est cor-pendiente" title="La empresa pulsó Guardar, pero el sistema no lo aceptó">❌ ' + nrE(x.rechazos) + ' guardado(s) rechazado(s)</span><br><span class="aud-ref">Último: ' + nrFecha(x.ultimo_rechazo) + ' · ' + nrE(x.rechazo_por || '') + '<br>Motivo: ' + nrE(x.motivo_rechazo || '—') + '</span></div>';
+}
 function nrVerificacion(x){
   const hayNotas = (x.meses || []).some(m => [m.ser, m.desempeno, m.producto, m.conocimiento].some(v => Number(v) > 0));
   const v = x.visitas || {};
+  if(!hayNotas && x.rechazos && !(v.v1_fecha || v.v2_fecha)) return '<span class="cor-est cor-pendiente">⚠ La nota NO quedó guardada: la empresa debe volver a ponerla</span>';
   if(!hayNotas && (v.v1_fecha || v.v2_fecha)) return '<span class="cor-est" title="En RAP y RLP la evaluación del jefe inmediato se registra en las visitas de supervisión">✅ Evaluación del jefe en las visitas' + (v.v2_fecha && v.jefe_firma ? ' (firmada)' : '') + '</span>';
   if(hayNotas && !x.guardados) return '<span class="cor-est cor-pendiente" title="Hay notas en la planilla pero no hay registro de quién las guardó (pudieron guardarse antes de llevar este registro)">⚠ Notas sin registro de guardado</span>';
   if(!hayNotas && x.guardados) return '<span class="cor-est cor-pendiente" title="La empresa guardó, pero hoy la planilla no tiene calificaciones">⚠ Guardó, pero no hay calificaciones</span>';
@@ -46,7 +51,7 @@ function nrPintar(){
     ${L.map(x=>`<tr><td><b>${nrE(x.nombre)}</b><br><span class="aud-ref">${nrE(x.documento)} · ${nrE(x.modalidad||'')}</span><br><span class="cor-est">${nrE(NR_TIPOS[x.tipo || 'general'])}</span><br><span class="aud-ref">${nrE(x.programa||'')}</span></td>
       <td>${nrE(x.empresa||'—')}</td><td>${nrMeses(x)}${nrVisitas(x)}</td>
       <td class="aud-nw">${x.ultimo_guardado ? nrFecha(x.ultimo_guardado) + '<br><span class="aud-ref">por ' + nrE(x.guardado_por||'—') + '</span><br><span class="aud-ref">' + nrE(x.guardados) + ' guardado(s)</span>' : '<span class="aud-ref">Sin registro</span>'}</td>
-      <td>${nrVerificacion(x)}</td>
+      <td>${nrRechazo(x)}${nrVerificacion(x)}</td>
       <td class="aud-nw">${typeof npVer === 'function' ? `<button class="ghost" onclick="npVer('${nrE(x.documento)}')">Ver planilla</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function nrSetTipo(t){ nrTipo = t || ''; document.querySelectorAll('#nrTipos button').forEach(b => { b.className = (b.getAttribute('data-t') === nrTipo) ? 'primary' : 'ghost'; }); nrPintar(); }
