@@ -17,8 +17,8 @@ async function caRpc(fn, args){
   return data;
 }
 const CA_ESTADO_TXT = { pendiente:'Pendiente', apto:'Apto', no_apto:'No apto', contratado:'Contratado', aprobada:'Aprobada', rechazada:'Rechazada', cerrada:'Cerrada',
-  postulado:'Postulado', entrevista:'En entrevista', seleccionado:'Seleccionado (espera confirmación)', rechazada_estudiante:'Rechazada por el estudiante', descartada_empresa:'Descartada por la empresa' };
-function caChip(e){ const c = {aprobada:'ok',apto:'ok',contratado:'ok',seleccionado:'ok',entrevista:'low',postulado:'low',pendiente:'low',no_apto:'no',rechazada:'no',rechazada_estudiante:'no',descartada_empresa:'no',cerrada:'low'}[e]||'low';
+  postulado:'Postulado', entrevista:'En entrevista', seleccionado:'Seleccionado (espera confirmación)', rechazada_estudiante:'Rechazada por el estudiante', descartada_empresa:'Descartada por la empresa', liberada:'Liberado por la institución' };
+function caChip(e){ const c = {aprobada:'ok',apto:'ok',contratado:'ok',seleccionado:'ok',entrevista:'low',postulado:'low',pendiente:'low',no_apto:'no',rechazada:'no',rechazada_estudiante:'no',descartada_empresa:'no',liberada:'no',cerrada:'low'}[e]||'low';
   return `<span class="ca-chip ca-${c}">${esc(CA_ESTADO_TXT[e]||e)}</span>`; }
 function caScreen(id, html){
   let el = document.getElementById(id);
@@ -489,7 +489,7 @@ async function caPintarProcesos(){
   try{ caEmpProcesos = await caRpc('ca_emp_procesos', { p_token: state.token }); }catch(e){ body.innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; return; }
   caCartasEmp = {}; caCartasOk = true;
   try{ (await caRpc('ca_emp_cartas', { p_token: state.token })).forEach(c=>{ caCartasEmp[c.post] = c; }); }catch(e){ caCartasOk = false; }
-  const cerrados = ['rechazada_estudiante','descartada_empresa'];
+  const cerrados = ['rechazada_estudiante','descartada_empresa','liberada'];
   const act = caEmpProcesos.filter(p=>!cerrados.includes(p.estado)), cer = caEmpProcesos.filter(p=>cerrados.includes(p.estado));
   const btn = p => {
     const a = [];
@@ -702,6 +702,11 @@ async function caAdmEliminar(tipo, id, contratado){
   if(!confirm(d.msg + '\n\nNo se puede deshacer.')) return;
   try{ await caRpc(d.rpc, d.arg); toast('Eliminado'); caAdmPintar(); }catch(e){ toast(e.message, true); }
 }
+async function caAdmLiberar(id){
+  const m = prompt('¿Liberar a este estudiante de su proceso?\n\nQueda libre ya mismo para postularse a otra empresa, sin esperar los 3 días. El proceso se conserva en el historial y se le avisa al estudiante.\n\nMotivo (opcional):');
+  if(m === null) return;
+  try{ await caRpc('admin_ca_liberar_postulacion', { p_id: id, p_motivo: m }); toast('Estudiante liberado'); caAdmPintar(); }catch(e){ toast(e.message, true); }
+}
 async function caAdmEmpEliminar(id, contratados){
   if(contratados > 0){ toast('Tiene estudiantes contratados: no se puede eliminar. Usa Rechazar para bloquear su acceso.', true); return; }
   if(!confirm('¿Eliminar esta empresa del portal de contrato de aprendizaje?\n\nSe borran su acceso, sus solicitudes y los procesos en curso. La ficha en el módulo Empresas se conserva. No se puede deshacer.')) return;
@@ -786,6 +791,7 @@ function caAdmPro(){
       caFila('Empresa', esc(x.empresa)), caFila('Cargo', esc(x.cargo)),
       caFila('Origen', x.origen==='estudiante'?'Se postuló':'La empresa lo llamó'), caFila('Fecha', caFmt(x.desde)), caFila('Carta de fechas', caCartaAdmHtml(x))],
       (x.estado==='seleccionado' ? caContratoAdmHtml(x) : '') +
+      (['postulado','entrevista','seleccionado'].includes(x.estado) ? `<button class="ghost" onclick="caAdmLiberar('${x.id}')" title="Deja libre al estudiante y conserva el historial">🔓 Liberar</button>` : '') +
       `<button class="ghost" style="color:var(--danger)" onclick="caAdmEliminar('proceso','${x.id}',${x.estado==='contratado'})">🗑 ${x.estado==='contratado'?'Quitar contratación':'Eliminar'}</button>`)).join('')}</div>`;
 }
 var caContratosAdm = {};
@@ -942,7 +948,7 @@ function caVEPintar(){
     b = '<div class="section-bar teal">Candidatos disponibles</div>' + (e.estado !== 'aprobada' || !C.length ? '<p class="helptext">La empresa no ve candidatos todavía: necesita estar aprobada y tener al menos una solicitud aprobada por la institución.</p>' :
       C.map(o=>`<div class="subhead" style="margin-top:12px;">${esc(o.cargo)} — ${esc(o.programa)} · ${(o.lista||[]).length} candidato(s) disponible(s)</div>` + ((o.lista||[]).length ? (o.lista).map(c=>caCandCard(c, '')).join('') : '<p class="helptext">Esta solicitud no tiene candidatos disponibles ahora (deben estar aptos, con hoja de vida completa, del mismo programa y sin otro proceso).</p>')).join(''));
   }else if(caVETab === 'proc'){
-    const P = d.procesos || [], cer = ['rechazada_estudiante','descartada_empresa'];
+    const P = d.procesos || [], cer = ['rechazada_estudiante','descartada_empresa','liberada'];
     const act = P.filter(p=>!cer.includes(p.estado)), cerr = P.filter(p=>cer.includes(p.estado));
     const ficha = p => caCandCard(p, '', { solicitud: p.oferta, origen: p.origen==='estudiante'?'Se postuló':'La empresa lo llamó', fecha: caFmt(p.desde), chip: caChip(p.estado) });
     b = '<div class="section-bar teal">Procesos</div>' + (act.length ? `<p class="helptext" style="margin:4px 0">${act.length} proceso(s) activo(s)</p><div class="ca-fichas">${act.map(ficha).join('')}</div>` : '<p class="helptext">No hay procesos activos.</p>') +
