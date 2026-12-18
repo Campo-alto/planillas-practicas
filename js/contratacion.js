@@ -829,7 +829,7 @@ function caAdmProTabla(L){
     ${['Estudiante','Programa','Empresa','Cargo','Estado','Origen','Fecha','Carta de fechas','Contrato','Acciones'].map(h=>`<th style="position:sticky;top:0;z-index:2;background:var(--teal-50,#E8F0EF);">${h}</th>`).join('')}</tr></thead><tbody>
     ${L.map(x=>`<tr><td><b>${esc(x.nombre)}</b><br><span class="aud-ref">${esc(x.documento)}</span></td><td>${esc(x.programa||'—')}</td><td>${esc(x.empresa)}</td><td>${esc(x.cargo)}</td>
       <td>${caChip(x.estado)}</td><td>${x.origen==='estudiante'?'Se postuló':'La empresa lo llamó'}</td><td class="aud-nw">${caFmt(x.desde)}</td><td>${carta(x)}</td><td>${contr(x)}</td>
-      <td><div class="ca-acc-col">${caAdmAccionesProc(x)}${x.estado==='contratado'?'':''}<button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button></div></td></tr>`).join('')}</tbody></table></div>`;
+      <td><div class="ca-acc-col">${caAdmAccionesProc(x)}${x.estado==='contratado'?'':''}<button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button>${caContratosAdm[x.id] ? `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Contrato</button>` : ''}${caContratosAdm[x.id] && caContratosAdm[x.id].carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">📎 Carta</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`;
 }
 async function caAdmMarcarContratado(id){
   const m = prompt('¿Marcar a este estudiante como CONTRATADO?\n\nQueda contratado y su empresa ya puede diligenciar la planilla. Se le avisa al estudiante y queda en Auditoría. Si ya había subido el contrato firmado, ese se revisa aparte.\n\nMotivo (opcional):');
@@ -850,7 +850,7 @@ function caAdmPro(){
       caFila('Estudiante', '<b>'+esc(x.nombre)+'</b>'), caFila('Documento', esc(x.documento)), caFila('Programa', esc(x.programa||'—')),
       caFila('Empresa', esc(x.empresa)), caFila('Cargo', esc(x.cargo)),
       caFila('Origen', x.origen==='estudiante'?'Se postuló':'La empresa lo llamó'), caFila('Fecha', caFmt(x.desde)), caFila('Carta de fechas', caCartaAdmHtml(x))],
-      (x.estado==='seleccionado' ? caContratoAdmHtml(x) : '') +
+      (['seleccionado','contratado'].includes(x.estado) ? caContratoAdmHtml(x) : '') +
       caAdmAccionesProc(x) + ` <button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button>`)).join('')}</div>`;
 }
 var caContratosAdm = {};
@@ -858,6 +858,7 @@ function caContratoAdmHtml(x){
   const c = caContratosAdm[x.id];
   const up = (que, txt) => `<button class="ghost" onclick="caAdmSubir('${x.id}','${que}')">${txt}</button> `;
   const dn = (que, txt) => `<button class="ghost" onclick="caAdmBajar('${x.id}','${que}')">${txt}</button> `;
+  if(!c && x.estado === 'contratado') return '<span class="helptext" style="display:block;margin:4px 0;">📄 No hay un contrato firmado registrado en la plataforma (se marcó como contratado sin contrato).</span>';
   if(!c) return '<span class="helptext" style="display:block;margin:4px 0;">⏳ Esperando el contrato firmado del estudiante. También puedes subirlo tú:</span>' + up('contrato', '⬆ Subir contrato');
   const editable = c.estado !== 'aceptado';          // un contrato aceptado no se reemplaza
   const ver = (c.previo ? '<span class="helptext" style="display:block;margin:4px 0;">📌 Contrato ya firmado antes del módulo (sin hoja de vida ni postulación).' + (c.carta ? '' : ' <b style="color:var(--danger)">Sin carta de fechas.</b>') + '</span>' : '') +
