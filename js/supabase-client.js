@@ -151,7 +151,9 @@ async function saveRecord(rec){
     }
     return true;
   }catch(e){
-    console.error(e); toast('Error guardando: ' + (e.message || 'revisa la consola'), true);
+    console.error(e); toast('⚠ NO se guardó: ' + (e.message || 'revisa la consola'), true);
+    // Queda constancia del intento rechazado para que la institución lo vea (si falla este aviso, no pasa nada)
+    try{ if(state.token && state.role !== 'administrador' && rec && rec.documento) sb.rpc('reg_intento_nota', { p_token: state.token, p_documento: rec.documento, p_motivo: String((e && e.message) || '').slice(0, 300) }).then(()=>{}, ()=>{}); }catch(_){}
     return false;
   }
 }
