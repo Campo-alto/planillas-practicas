@@ -1,6 +1,7 @@
 /* ===== NOTAS REGISTRADAS POR LAS EMPRESAS (administrador): ver qué notas pusieron, cuándo y quién las guardó =====
    Solo lectura. Usa admin_notas_registradas (etapa 164). Prefijo nr* para no chocar con otros archivos. */
-let nrLista = [], nrFiltro = '';
+let nrLista = [], nrFiltro = '', nrTipo = '';
+const NR_TIPOS = { contrato:'Contrato de aprendizaje', rap:'RAP', rlp:'RLP', general:'Otras modalidades' };
 const nrE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nrNorm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function nrFecha(t){ if(!t) return '—'; try{ return new Date(t).toLocaleString('es-CO', { timeZone:'America/Bogota', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }); }catch(_){ return String(t); } }
@@ -24,30 +25,32 @@ function nrVerificacion(x){
 }
 function nrPintar(){
   const q = nrNorm(nrFiltro).trim();
-  const L = nrLista.filter(x => !q || nrNorm([x.documento, x.nombre, x.programa, x.empresa, x.modalidad].join(' ')).includes(q));
+  const L = nrLista.filter(x => (!nrTipo || (x.tipo || 'general') === nrTipo) && (!q || nrNorm([x.documento, x.nombre, x.programa, x.empresa, x.modalidad].join(' ')).includes(q)));
   const b = document.getElementById('nrCuerpo'); if(!b) return;
-  const n = document.getElementById('nrN'); if(n) n.textContent = q ? L.length + ' de ' + nrLista.length : nrLista.length + ' estudiante(s)';
+  const n = document.getElementById('nrN'); if(n) n.textContent = (q || nrTipo) ? L.length + ' de ' + nrLista.length : nrLista.length + ' estudiante(s)';
   if(!L.length){ b.innerHTML = '<p class="helptext">' + (nrLista.length ? 'Ningún resultado coincide con la búsqueda.' : 'Aún no hay notas registradas por las empresas.') + '</p>'; return; }
   b.innerHTML = `<div class="cupos-wrap" style="max-height:72vh;overflow:auto;"><table class="cupos-table aud-tabla" style="overflow:visible!important;"><thead><tr>
     ${['Estudiante','Empresa','Notas en la planilla','Último guardado','Verificación',''].map(h=>`<th style="position:sticky;top:0;z-index:2;background:var(--teal-50,#E8F0EF);">${h}</th>`).join('')}</tr></thead><tbody>
-    ${L.map(x=>`<tr><td><b>${nrE(x.nombre)}</b><br><span class="aud-ref">${nrE(x.documento)} · ${nrE(x.modalidad||'')}</span><br><span class="aud-ref">${nrE(x.programa||'')}</span></td>
+    ${L.map(x=>`<tr><td><b>${nrE(x.nombre)}</b><br><span class="aud-ref">${nrE(x.documento)} · ${nrE(x.modalidad||'')}</span><br><span class="cor-est">${nrE(NR_TIPOS[x.tipo || 'general'])}</span><br><span class="aud-ref">${nrE(x.programa||'')}</span></td>
       <td>${nrE(x.empresa||'—')}</td><td>${nrMeses(x)}</td>
       <td class="aud-nw">${x.ultimo_guardado ? nrFecha(x.ultimo_guardado) + '<br><span class="aud-ref">por ' + nrE(x.guardado_por||'—') + '</span><br><span class="aud-ref">' + nrE(x.guardados) + ' guardado(s)</span>' : '<span class="aud-ref">Sin registro</span>'}</td>
       <td>${nrVerificacion(x)}</td>
       <td class="aud-nw">${typeof npVer === 'function' ? `<button class="ghost" onclick="npVer('${nrE(x.documento)}')">Ver planilla</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
+function nrSetTipo(t){ nrTipo = t || ''; document.querySelectorAll('#nrTipos button').forEach(b => { b.className = (b.getAttribute('data-t') === nrTipo) ? 'primary' : 'ghost'; }); nrPintar(); }
 function nrBuscar(v){ nrFiltro = v; clearTimeout(nrBuscar._t); nrBuscar._t = setTimeout(nrPintar, 200); }
 async function nrAbrir(doc){
   if(!requireSupabase()) return;
   const el = nrPantalla(); if(!el) return;
-  nrFiltro = doc ? String(doc) : '';
+  nrFiltro = doc ? String(doc) : ''; nrTipo = '';
   el.innerHTML = '<p style="color:var(--muted)">Cargando…</p>'; showScreen('screen-admin-notas-reg');
   const { data, error } = await sb.rpc('admin_notas_registradas');
   if(error){ el.innerHTML = '<button class="linkbtn" onclick="showScreen(\'screen-admin-hub\')">← Volver al panel</button><p style="color:var(--danger)">No se pudo cargar: ' + nrE(error.message) + ' (¿ejecutaste contrato-marcar-contratado-notas-etapa164.sql?)</p>'; return; }
   nrLista = data || [];
   el.innerHTML = `<button class="linkbtn" onclick="showScreen('screen-admin-hub')">← Volver al panel</button>
     <h2 style="margin:12px 0 4px;">Notas registradas por las empresas</h2>
-    <p class="helptext" style="text-align:justify;">Aquí ves la nota de cada competencia por mes, si la empresa firmó, si ya se subió al sistema y <b>cuándo y quién fue el último en guardar</b>. Sirve para comprobar que una nota realmente quedó registrada, incluso si se puso antes de que se abra el formulario. Es solo de consulta.</p>
+    <p class="helptext" style="text-align:justify;">Aquí ves la nota de cada competencia por mes, si la empresa firmó, si ya se subió al sistema y <b>cuándo y quién fue el último en guardar</b>. Incluye contrato de aprendizaje, RAP y RLP (usa los botones para filtrar por tipo). Sirve para comprobar que una nota realmente quedó registrada, incluso si se puso antes de que se abra el formulario. Es solo de consulta.</p>
+    <div id="nrTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">${[['', 'Todas'], ['contrato', 'Contrato de aprendizaje'], ['rap', 'RAP'], ['rlp', 'RLP'], ['general', 'Otras']].map(([k, t]) => `<button type="button" data-t="${k}" class="${k === nrTipo ? 'primary' : 'ghost'}" onclick="nrSetTipo('${k}')">${t}</button>`).join('')}</div>
     <div class="ca-filtro" style="margin:8px 0;"><input type="search" id="nrQ" placeholder="Buscar por nombre, documento, empresa o programa…" value="${nrE(nrFiltro)}" oninput="nrBuscar(this.value)" autocomplete="off">
       <button class="ghost" type="button" onclick="nrFiltro='';document.getElementById('nrQ').value='';nrPintar()">Limpiar</button><span class="ca-filtro-n" id="nrN"></span></div>
     <div class="card" id="nrCuerpo"></div>`;
