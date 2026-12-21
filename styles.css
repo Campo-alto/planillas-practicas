@@ -813,3 +813,19 @@ table.ca-tabla td.ca-func-td{min-width:260px;max-width:380px;vertical-align:top;
 textarea.ca-obs{width:100%;min-width:240px;min-height:84px;padding:9px 11px;font:inherit;font-size:14px;line-height:1.45;border:1px solid var(--line);border-radius:10px;background:#fff;resize:vertical;box-sizing:border-box;}
 textarea.ca-obs:focus{outline:2px solid var(--teal);outline-offset:0;}
 select.ca-dec{min-width:120px;}
+
+/* Ficha de contratación (administrador): botones agrupados con título */
+.ca-grp{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;margin:10px 0;}
+.ca-grp-t{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--teal,#0E5C63);margin-bottom:8px;}
+.ca-grp-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.ca-grp-b>.helptext,.ca-devuelto{flex:1 1 100%;}
+.ca-grp-b button{margin:0;}
+.ca-docfila{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);}
+.ca-docfila:first-of-type{border-top:0;}
+.ca-docfila>span{font-weight:600;font-size:13px;min-width:130px;}
+.ca-docfila>div{display:flex;flex-wrap:wrap;gap:6px;}
+.ca-devuelto{background:#FBEAE7;border:1px solid #F0C4BD;color:#8F2A20;border-radius:8px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;}
+.ca-fechas-res{display:flex;gap:18px;flex-wrap:wrap;align-items:center;flex:1 1 220px;}
+.ca-fechas-res span{display:flex;flex-direction:column;}
+.ca-fechas-res small{color:var(--muted);font-size:11px;text-transform:uppercase;}
+.ca-fechas-res.ok b{color:#1E6B4A;font-size:15px;} .ca-fechas-res.falta b{color:var(--danger);}
