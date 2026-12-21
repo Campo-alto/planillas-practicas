@@ -88,6 +88,7 @@
       desc:'Mensajes dentro de la plataforma y los correos que envía.',
       funciones:[
         { icono:'📢', clase:'empresa', titulo:'Comunicados y circulares', mod:['com_circulares','com_mensajes'], desc:'Envía mensajes a los estudiantes (a su perfil y a su correo) y publica circulares en PDF para que las lean en su perfil.', abrir:()=>abrirComunicados() },
+        { icono:'🏢', clase:'empresa', titulo:'Comunicados y circulares a empresas', mod:'com_empresas', desc:'Envía mensajes a las empresas (a su campana y a su correo) y publica circulares en PDF para que las lean en su sesión.', abrir:()=>abrirComunicadosEmpresas() },
         { icono:'💬', clase:'empresa', titulo:'Mensajes (chat)', mod:['chat_interno','chat_externo'], desc:'Escribe al equipo o a una persona del personal, y atiende los mensajes de estudiantes, empresas y supervisores. Se puede bloquear a quien haga mal uso.', abrir:()=>abrirChat() },
         { icono:'🔑', clase:'empresa', titulo:'Recuperación de contraseña', mod:'est_registrados', desc:'Mira por qué a una persona no le llegó el código de «¿Olvidaste tu contraseña?» (sin correo, correo mal escrito, error de Gmail…).', abrir:()=>abrirRecuperacionDiag() },
         { icono:'✉️', clase:'empresa', titulo:'Correos automáticos', mod:'solo_admin', desc:'Configura avisos y recordatorios, envía claves y consulta la bitácora de lo enviado.', abrir:()=>abrirCorreos() }
