@@ -622,21 +622,22 @@ function caAdmFiltroPintar(){
   const progs = d.prog ? [...new Set((caAdmFull[caAdmTab] || []).map(d.prog).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')) : [];
   box.innerHTML = `<div class="ca-filtro"><input type="search" id="caFq" placeholder="${escapeAttr(d.ph)}" value="${escapeAttr(f.q)}" oninput="caAdmFiltrar()" autocomplete="off">
     ${progs.length ? `<select id="caFp" onchange="caAdmFiltrar()"><option value="">Todos los programas</option>${progs.map(x=>`<option value="${escapeAttr(x)}" ${x===f.p?'selected':''}>${esc(x)}</option>`).join('')}</select>` : ''}
+    ${caAdmTab === 'ins' ? `<select id="caFr" onchange="caAdmFiltrar()" title="Respuestas de los estudiantes a tus observaciones"><option value="">Respuestas: todas</option><option value="nueva" ${f.r==='nueva'?'selected':''}>💬 Con respuesta nueva (sin leer)</option><option value="leida" ${f.r==='leida'?'selected':''}>✔ Respuesta ya leída</option><option value="sin" ${f.r==='sin'?'selected':''}>Sin respuesta</option></select>` : ''}
     <button class="ghost" type="button" onclick="caAdmLimpiar()">Limpiar</button><span class="ca-filtro-n" id="caFn"></span></div>`;
 }
 function caAdmFiltrar(){
   const f = caAdmF[caAdmTab] = caAdmF[caAdmTab] || { q:'', p:'' };
-  const q = document.getElementById('caFq'), p = document.getElementById('caFp');
-  f.q = q ? q.value : ''; f.p = p ? p.value : '';
+  const q = document.getElementById('caFq'), p = document.getElementById('caFp'), r = document.getElementById('caFr');
+  f.q = q ? q.value : ''; f.p = p ? p.value : ''; f.r = r ? r.value : '';
   clearTimeout(caAdmTimer); caAdmTimer = setTimeout(caAdmAplicar, 200);
 }
-function caAdmLimpiar(){ caAdmF[caAdmTab] = { q:'', p:'' }; caAdmFiltroPintar(); caAdmAplicar(); }
+function caAdmLimpiar(){ caAdmF[caAdmTab] = { q:'', p:'', r:'' }; caAdmFiltroPintar(); caAdmAplicar(); }
 function caAdmAplicar(){
   const tab = caAdmTab, full = caAdmFull[tab] || [], d = CA_FILTRO_TXT[tab], f = caAdmF[tab] || { q:'', p:'' };
   const q = caNorm(f.q).trim();
-  const L = full.filter(x => (!q || caNorm(d.campos(x).join(' ')).includes(q)) && (!f.p || !d.prog || d.prog(x) === f.p));
+  const L = full.filter(x => (!q || caNorm(d.campos(x).join(' ')).includes(q)) && (!f.p || !d.prog || d.prog(x) === f.p) && (tab !== 'ins' || !f.r || caRespEstado(x.documento) === f.r));
   caAdmData[tab] = L;
-  const n = document.getElementById('caFn'); if(n) n.textContent = (q || f.p) ? L.length + ' de ' + full.length : '';
+  const n = document.getElementById('caFn'); if(n) n.textContent = (q || f.p || (tab === 'ins' && f.r)) ? L.length + ' de ' + full.length : '';
   if(full.length && !L.length){ const b = caAdmInfo('caAdmBody'); if(b) b.innerHTML = '<p class="helptext">Ningún resultado coincide con el filtro.</p>'; return; }
   ({ ins:caAdmIns, emp:caAdmEmp, ofe:caAdmOfe, pro:caAdmPro })[tab]();
   if(tab === 'emp') caAdmSinAcceso();
@@ -653,6 +654,14 @@ function caAdmExportar(f){
   if(f==='pdf') pdfTablaDescargar({ titulo: defs.t, archivo: defs.a, head: defs.h, rows }); else ieDescargarXlsx(defs.a, defs.h, rows, 'Datos', defs.t);
 }
 var caRespAdm = {};
+function caRespEstado(doc){ const L = caRespAdm[doc]; if(!L || !L.length) return 'sin'; return L.some(r => !r.leida) ? 'nueva' : 'leida'; }
+async function caAdmRespTodasLeidas(){
+  const docs = (caAdmData.ins || []).map(x => x.documento).filter(d => caRespEstado(d) === 'nueva');
+  if(!docs.length){ toast('No hay respuestas nuevas en la lista que se ve'); return; }
+  if(!confirm('¿Marcar como leídas las respuestas de ' + docs.length + ' estudiante(s) que se ven en la lista?\n\nHazlo solo si ya las leíste. Cada una queda registrada.')) return;
+  let ok = 0; try{ for(const d of docs){ await caRpc('admin_ca_respuesta_leida', { p_documento: d }); ok++; } toast(ok + ' respuesta(s) marcadas como leídas'); }catch(e){ toast('Se marcaron ' + ok + ' de ' + docs.length + '. Error: ' + e.message, true); }
+  caAdmPintar();
+}
 function caRespAdmHtml(doc){
   const L = caRespAdm[doc]; if(!L || !L.length) return '';
   const nueva = L.some(r => !r.leida);
@@ -667,7 +676,7 @@ function caAdmIns(){
   const L = caAdmData.ins; const b = caAdmInfo('caAdmBody');
   if(!L.length){ b.innerHTML = '<p class="helptext">Todavía no hay inscripciones.</p>'; return; }
   const nResp = Object.keys(caRespAdm).filter(k => caRespAdm[k].some(r => !r.leida)).length;
-  b.innerHTML = caExpBar() + (nResp ? `<div class="note-box" style="margin-bottom:10px;background:#FFF6DC;border-color:#F0D98A;">💬 <b>${nResp}</b> estudiante(s) respondieron a tus observaciones y falta marcarlas como leídas (busca «Respuesta del estudiante · Nueva»).</div>` : '') + `<div class="cupos-wrap"><table class="cupos-table ca-tabla" style="min-width:700px"><thead><tr><th>Estudiante</th><th>Programa</th><th class="cp-c">Sem.</th><th>Pagos verificados</th><th>Decisión</th><th>Observación</th><th class="cp-c">Hoja de vida</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
+  b.innerHTML = caExpBar() + (nResp ? `<div class="note-box" style="margin-bottom:10px;background:#FFF6DC;border-color:#F0D98A;">💬 <b>${nResp}</b> estudiante(s) respondieron a tus observaciones y falta marcarlas como leídas (usa el filtro <b>«Respuestas: con respuesta nueva»</b> de arriba para verlas juntas).<div class="actions-row" style="margin-top:6px;justify-content:flex-start;"><button class="ghost cp-del" onclick="caAdmRespTodasLeidas()">✔ Marcar como leídas las que se ven</button></div></div>` : '') + `<div class="cupos-wrap"><table class="cupos-table ca-tabla" style="min-width:700px"><thead><tr><th>Estudiante</th><th>Programa</th><th class="cp-c">Sem.</th><th>Pagos verificados</th><th>Decisión</th><th>Observación</th><th class="cp-c">Hoja de vida</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
     <td class="cp-prog"><b>${esc(x.nombre)}</b><br><small>${esc(x.documento)}</small></td><td>${esc(x.programa||'—')}</td><td class="cp-c">${esc(x.semestre||'—')}</td>
     <td><label class="lista-chk"><input type="checkbox" id="ins-p-${x.documento}" ${x.pagos?'checked':''} ${x.estado==='contratado'?'disabled':''}> Pagos al día</label></td>
     <td>${x.estado==='contratado'?caChip('contratado'):`<select class="cp-in ca-dec" id="ins-e-${x.documento}"><option value="pendiente" ${x.estado==='pendiente'?'selected':''}>Pendiente</option><option value="apto" ${x.estado==='apto'?'selected':''}>Apto</option><option value="no_apto" ${x.estado==='no_apto'?'selected':''}>No apto</option></select>`}</td>
