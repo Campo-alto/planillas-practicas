@@ -3,7 +3,7 @@
    · Enviar mensaje: a todas las empresas o a un grupo (contrato de aprendizaje / prácticas / lista de correos); campana 🔔 y, si se elige, correo.
    · Circulares: PDF (máx. 5 MB) que las empresas leen desde su sesión; se ve cuántas la abrieron.
    La base de datos valida permisos, destinatarios y el PDF aunque alguien llame las funciones a mano. Prefijo ceu* para no chocar con otros archivos. */
-let ceuTab = 'mensaje', ceuAud = {}, ceuCirc = [], ceuHist = [], ceuT;
+let ceuTab = 'mensaje', ceuAud = {}, ceuCirc = [], ceuHist = [], ceuT, ceuEmp = null, ceuSel = new Set(), ceuMan = [], ceuFiltroT = '';
 const ceuE = s=>String(s == null ? '' : s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ceuPuede = ()=>typeof puede !== 'function' || puede('com_empresas');
 const ceuFecha = d=>{ const p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; };
@@ -12,30 +12,52 @@ const ceuVolver = '<button class="linkbtn" onclick="showScreen(\'screen-admin-hu
 async function abrirComunicadosEmpresas(){
   if(!requireSupabase()) return;
   const el = spaPantalla('screen-admin-comunicados-emp'); if(!el) return;
-  showScreen('screen-admin-comunicados-emp'); ceuAud = {};
+  showScreen('screen-admin-comunicados-emp'); ceuAud = {}; ceuSel = new Set(); ceuMan = []; ceuEmp = null;
   el.innerHTML = ceuVolver + '<p style="color:var(--muted)">Cargando…</p>';
   await ceuCargarTab();
 }
 async function ceuCargarTab(){
   let err = '';
   if(ceuTab === 'circulares'){ const r = await sb.rpc('admin_ce_circ_lista'); ceuCirc = r.data || []; if(r.error) err = r.error.message; }
+  if(ceuTab !== 'historial' && ceuEmp === null){ const r = await sb.rpc('admin_ce_empresas'); if(r.error){ err = r.error.message; } else ceuEmp = r.data || []; }
   if(ceuTab === 'historial'){ const r = await sb.rpc('admin_ce_historial'); ceuHist = r.data || []; if(r.error) err = r.error.message; }
-  if(err){ const el = document.getElementById('screen-admin-comunicados-emp'); el.innerHTML = ceuVolver + '<p style="color:var(--danger)">' + ceuE(err) + (/does not exist|Could not find/i.test(err) ? ' (¿ejecutaste comunicados-empresas-etapa173.sql?)' : '') + '</p>'; return; }
+  if(err){ const el = document.getElementById('screen-admin-comunicados-emp'); el.innerHTML = ceuVolver + '<p style="color:var(--danger)">' + ceuE(err) + (/does not exist|Could not find/i.test(err) ? ' (¿ejecutaste comunicados-empresas-etapa173.sql y comunicados-empresas-lista-etapa174.sql?)' : '') + '</p>'; return; }
   ceuDibujar();
 }
 function ceuAudHtml(){
-  const t = ceuAud.tipos || [];
-  return '<div class="note-box" style="margin:8px 0;"><b>¿A qué empresas?</b> Si no marcas nada, se incluyen todas.' +
-    '<label style="display:flex;gap:8px;margin:6px 0 0;"><input type="checkbox" id="ceuT_contrato" onchange="ceuAudLeer()" ' + (t.includes('contrato') ? 'checked' : '') + '> Empresas de <b>contrato de aprendizaje</b> (aprobadas)</label>' +
-    '<label style="display:flex;gap:8px;margin:2px 0;"><input type="checkbox" id="ceuT_practicas" onchange="ceuAudLeer()" ' + (t.includes('practicas') ? 'checked' : '') + '> Empresas de <b>prácticas</b></label>' +
-    '<div class="field"><label>O pega una lista de correos de empresas (opcional, uno por línea o separados por coma)</label><textarea id="ceuA_correos" rows="2" onchange="ceuAudLeer()">' + ceuE((ceuAud.correos || []).join('\n')) + '</textarea></div>' +
+  const t = ceuAud.tipos || [], lista = ceuEmp || [];
+  const filas = lista.map(x=>'<label class="ceu-fila" data-t="' + ceuE(x.tipo) + '" data-b="' + ceuE((x.nombre + ' ' + x.email).toLowerCase()) + '" style="display:flex;gap:8px;align-items:flex-start;padding:4px 6px;border-bottom:1px solid #eee;cursor:pointer;">' +
+    '<input type="checkbox" data-e="' + ceuE(String(x.email).toLowerCase()) + '" onchange="ceuMarcar(this)" ' + (ceuSel.has(String(x.email).toLowerCase()) ? 'checked' : '') + '>' +
+    '<span style="min-width:0;overflow-wrap:anywhere;"><b>' + ceuE(x.nombre) + '</b> <span class="aud-ref">' + ceuE(x.email) + ' · ' + (x.tipo === 'contrato' ? 'Contrato de aprendizaje' : 'Prácticas') + '</span></span></label>').join('');
+  return '<div class="note-box" style="margin:8px 0;"><b>¿A qué empresas?</b> Si no eliges nada, se envía a <b>todas</b>. Puedes marcar un tipo, o elegir empresas una por una en la lista.' +
+    '<label style="display:flex;gap:8px;margin:6px 0 0;"><input type="checkbox" id="ceuT_contrato" onchange="ceuAudLeer()" ' + (t.includes('contrato') ? 'checked' : '') + '> Todas las de <b>contrato de aprendizaje</b> (aprobadas)</label>' +
+    '<label style="display:flex;gap:8px;margin:2px 0;"><input type="checkbox" id="ceuT_practicas" onchange="ceuAudLeer()" ' + (t.includes('practicas') ? 'checked' : '') + '> Todas las de <b>prácticas</b></label>' +
+    '<div class="field" style="margin-top:8px;"><label>Elegir empresas (una o varias)</label><input id="ceuBuscar" type="search" placeholder="🔎 Buscar por nombre o correo…" oninput="ceuFiltrar()" autocomplete="off">' +
+    '<div class="actions-row" style="justify-content:flex-start;margin:6px 0;gap:6px;flex-wrap:wrap;"><select id="ceuFTipo" onchange="ceuFiltrar()"><option value="">Todos los tipos</option><option value="contrato">Contrato de aprendizaje</option><option value="practicas">Prácticas</option></select>' +
+    '<button type="button" class="ghost" onclick="ceuSelVisibles(true)">☑ Marcar las que se ven</button><button type="button" class="ghost" onclick="ceuSelVisibles(false)">☐ Quitar las que se ven</button><button type="button" class="ghost" onclick="ceuSelLimpiar()">✖ Quitar toda la selección</button></div>' +
+    '<div id="ceuLista" style="max-height:260px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;background:#fff;">' + (filas || '<p class="helptext" style="padding:8px;">No hay empresas para mostrar.</p>') + '</div>' +
+    '<p id="ceuSelN" class="helptext" style="margin:4px 0 0;"></p></div>' +
+    '<div class="field"><label>O pega una lista de correos de empresas (opcional, uno por línea o separados por coma)</label><textarea id="ceuA_correos" rows="2" onchange="ceuAudLeer()">' + ceuE(ceuMan.join('\n')) + '</textarea></div>' +
     '<p id="ceuCuenta" class="helptext" style="margin:4px 0 0;"></p></div>';
 }
+function ceuMarcar(cb){ const e = cb.getAttribute('data-e'); if(cb.checked) ceuSel.add(e); else ceuSel.delete(e); ceuAudLeer(); }
+function ceuFiltrar(){
+  const q = (document.getElementById('ceuBuscar').value || '').toLowerCase().trim(), t = document.getElementById('ceuFTipo').value;
+  document.querySelectorAll('#ceuLista .ceu-fila').forEach(f=>{ f.style.display = ((!q || f.getAttribute('data-b').includes(q)) && (!t || f.getAttribute('data-t') === t)) ? 'flex' : 'none'; });
+}
+function ceuSelVisibles(v){
+  document.querySelectorAll('#ceuLista .ceu-fila').forEach(f=>{ if(f.style.display === 'none') return; const cb = f.querySelector('input'); cb.checked = v; const e = cb.getAttribute('data-e'); if(v) ceuSel.add(e); else ceuSel.delete(e); });
+  ceuAudLeer();
+}
+function ceuSelLimpiar(){ ceuSel = new Set(); document.querySelectorAll('#ceuLista input').forEach(cb=>cb.checked = false); ceuAudLeer(); }
 function ceuAudLeer(){
   const a = {}, tipos = ['contrato', 'practicas'].filter(k=>{ const e = document.getElementById('ceuT_' + k); return e && e.checked; });
-  if(tipos.length) a.tipos = tipos;
-  const d = document.getElementById('ceuA_correos'); const cs = d ? d.value.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean) : []; if(cs.length) a.correos = cs;
-  ceuAud = a; ceuContar();
+  const d = document.getElementById('ceuA_correos'); ceuMan = d ? d.value.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean) : [];
+  const correos = Array.from(new Set(ceuMan.concat(Array.from(ceuSel))));
+  if(correos.length) a.correos = correos; else if(tipos.length) a.tipos = tipos;      // con empresas elegidas se envía solo a ellas
+  ceuAud = a;
+  const n = document.getElementById('ceuSelN'); if(n) n.textContent = ceuSel.size ? '✔ ' + ceuSel.size + ' empresa(s) elegida(s) de la lista' + (tipos.length ? ' (los tipos marcados arriba se ignoran: se envía solo a las elegidas)' : '') + '.' : '';
+  ceuContar();
 }
 function ceuContar(){
   clearTimeout(ceuT); ceuT = setTimeout(async ()=>{
@@ -47,14 +69,14 @@ function ceuContar(){
 function ceuAudTexto(a){
   const p = []; const n = { contrato: 'Contrato de aprendizaje', practicas: 'Prácticas' };
   if(a && a.tipos && a.tipos.length) p.push(a.tipos.map(k=>n[k] || k).join(' y '));
-  if(a && a.correos && a.correos.length) p.push(a.correos.length + ' correo(s) indicados');
+  if(a && a.correos && a.correos.length) p.push(a.correos.length + ' empresa(s) elegidas');
   return p.length ? p.join(' · ') : 'Todas las empresas';
 }
 function ceuDibujar(){
   const el = document.getElementById('screen-admin-comunicados-emp'); if(!el) return;
   const tabs = [['mensaje', '✉ Enviar mensaje'], ['circulares', '📄 Circulares'], ['historial', '🕘 Mensajes enviados']];
   let h = ceuVolver + '<h2 style="margin:6px 0;">🏢 Comunicados y circulares a empresas</h2><div class="actions-row" style="justify-content:flex-start;margin:8px 0;">' +
-    tabs.map(x=>'<button class="' + (ceuTab === x[0] ? 'primary' : 'ghost') + '" onclick="ceuTab=\'' + x[0] + '\';ceuAud={};ceuCargarTab()">' + x[1] + '</button>').join('') + '</div>';
+    tabs.map(x=>'<button class="' + (ceuTab === x[0] ? 'primary' : 'ghost') + '" onclick="ceuTab=\'' + x[0] + '\';ceuAud={};ceuSel=new Set();ceuMan=[];ceuCargarTab()">' + x[1] + '</button>').join('') + '</div>';
   if(ceuTab === 'mensaje'){
     h += '<div class="card"><div class="field"><label>Título *</label><input id="ceuTit" maxlength="160" placeholder="Ej. Fechas de entrega de calificaciones"></div>' +
       '<div class="field"><label>Mensaje *</label><textarea id="ceuMsg" rows="6" maxlength="3000" placeholder="Escribe el mensaje para las empresas…"></textarea></div>' + ceuAudHtml() +
@@ -81,7 +103,7 @@ function ceuDibujar(){
       : '<p class="helptext">Aún no has enviado mensajes a empresas.</p>';
   }
   el.innerHTML = h;
-  if(ceuTab !== 'historial' && document.getElementById('ceuCuenta')) ceuContar();
+  if(ceuTab !== 'historial' && document.getElementById('ceuCuenta')) ceuAudLeer();
 }
 async function ceuEnviarMensaje(){
   const m = document.getElementById('ceuMsgE'), b = document.getElementById('ceuEnviar'); ceuAudLeer();
@@ -109,7 +131,7 @@ async function ceuPublicar(){
     const { data, error } = await sb.rpc('admin_ce_circ_publicar', { p_numero: document.getElementById('ceuNum').value.trim(), p_titulo: t, p_descripcion: document.getElementById('ceuCDes').value.trim(),
       p_fecha: document.getElementById('ceuCFec').value || null, p_nombre: f.name, p_base64: b64, p_aud: ceuAud, p_avisar: av, p_correo: av && co });
     if(error) throw new Error(error.message);
-    toast('Circular publicada' + (data && data.aviso ? ' y avisada a ' + data.aviso.total + ' empresa(s)' : '')); ceuAud = {}; await ceuCargarTab();
+    toast('Circular publicada' + (data && data.aviso ? ' y avisada a ' + data.aviso.total + ' empresa(s)' : '')); ceuAud = {}; ceuSel = new Set(); ceuMan = []; await ceuCargarTab();
   }catch(e){ b.disabled = false; m.innerHTML = '<span style="color:var(--danger)">' + ceuE(e.message) + '</span>'; }
 }
 function ceuVer(id, nombre){ spaVisorPdf(nombre, ()=>sb.rpc('admin_ce_circ_doc', { p_id: id })); }
