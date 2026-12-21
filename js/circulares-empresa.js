@@ -12,7 +12,7 @@ async function cieCargar(){
 }
 function cieBoton(){
   let b = document.getElementById('cieBtn');
-  if(!cieLista.length){ if(b) b.remove(); return; }
+  if(!cieLista.length || document.body.classList.contains('pm-u')){ if(b) b.remove(); return; }   // con el menú lateral, «Circulares» va en el menú
   const n = cieLista.filter(c=>!c.leida).length;
   if(!b){
     b = document.createElement('button'); b.id = 'cieBtn'; b.type = 'button'; b.onclick = cieAbrir;
@@ -38,4 +38,4 @@ function cieVer(id, nombre){
   if(typeof spaVisorPdf !== 'function'){ toast('No cargó el visor de documentos. Recarga la página.', true); return; }
   spaVisorPdf(nombre, ()=>sb.rpc('emp_ce_circ_doc', { p_token: state.token, p_id: id })).then(()=>setTimeout(cieCargar, 1500));
 }
-if(!cieTimer){ cieTimer = setInterval(cieCargar, 90000); setInterval(()=>{ if(!cieActiva()){ const b = document.getElementById('cieBtn'); if(b) b.remove(); cieLista = []; cieIntentado = false; } else if(!cieIntentado) cieCargar(); }, 4000); }
+if(!cieTimer){ cieTimer = setInterval(cieCargar, 90000); setInterval(()=>{ if(!cieActiva()){ const b = document.getElementById('cieBtn'); if(b) b.remove(); cieLista = []; cieIntentado = false; } else if(!cieIntentado) cieCargar(); else cieBoton(); }, 4000); }
