@@ -5,12 +5,25 @@
 const CARTA_FECHAS_FIRMA = ['Yaneth Gomez', 'Coordinadora de Prácticas', 'Campoalto Acesalud S.A.S', 'PBX 7441441 Ext. 1224.', 'gestionpracticas@campoalto.edu.co'];
 
 /* Firma editable (la define el administrador). Si no se puede leer, se usa la de arriba. */
-let cartaFirmaCache = null, cartaFirmaImg = '';
+let cartaFirmaCache = null, cartaFirmaImg = '', cartaTextos = {};
+/* Textos de la carta (editables por el administrador). Campos: {nombre} {documento} {programa} {modalidad} {empresa} */
+const CARTA_TEXTOS_DEF = {
+  saludo: 'Señores',
+  parrafo1: 'Campoalto Acesalud SAS con NIT. 830.015.970-6 presenta al estudiante {nombre} identificado(a) con C.C. No. {documento} quien cursa estudios en nuestra institución en el programa de Técnico laboral por competencias en {programa}, quien inicia prácticas con su empresa en la modalidad de {modalidad}.',
+  parrafo2: 'Solicitamos notificar al estudiante que cuenta con 30 días calendario a partir de la fecha de firma del contrato para legalizar su práctica en la institución, entregando en físico en Campoalto el formato lista de chequeo para prácticas, los documentos de la misma y la copia del contrato de aprendizaje; de no realizar este proceso su práctica no será válida en la Institución. Así mismo debe asistir a la institución en los cortes mensuales según cronograma de prácticas y reportar su correspondiente calificación.',
+  intro_fechas: 'Las fechas de la firma del contrato son:',
+  despedida: 'Cordialmente,'
+};
+function cartaTexto(k, d, ov){
+  const src = (ov && ov[k]) || (cartaTextos && cartaTextos[k]) || CARTA_TEXTOS_DEF[k];
+  const v = { nombre: cartaTitulo(d.nombre), documento: d.documento, programa: cartaTitulo(d.programa), modalidad: cartaTitulo(d.modalidad) || 'Contrato de Aprendizaje', empresa: cartaTitulo(d.empresa) };
+  return String(src).replace(/\{(nombre|documento|programa|modalidad|empresa)\}/g, (_, c)=>v[c] == null ? '' : v[c]);
+}
 async function cartaFirmaCargar(forzar){
   if(cartaFirmaCache && !forzar) return cartaFirmaCache;
   try{
     const { data, error } = await sb.rpc('carta_firma_obtener', { p_token: (typeof state !== 'undefined' && state && state.token) || null });
-    if(!error && data && data.nombre){ cartaFirmaCache = [data.nombre, data.cargo, data.institucion, data.telefono, data.correo]; cartaFirmaImg = data.firma_img || ''; return cartaFirmaCache; }
+    if(!error && data && data.nombre){ cartaFirmaCache = [data.nombre, data.cargo, data.institucion, data.telefono, data.correo]; cartaFirmaImg = data.firma_img || ''; cartaTextos = (data.textos && typeof data.textos === 'object') ? data.textos : {}; return cartaFirmaCache; }
   }catch(e){}
   return CARTA_FECHAS_FIRMA;
 }
@@ -46,20 +59,16 @@ async function generarCartaFechasPdf(d){
   const fechaTxt = MESES_ES[hoy.getMonth()].toLowerCase() + ' ' + String(hoy.getDate()).padStart(2, '0') + ', ' + hoy.getFullYear();
   txt('Bogotá D.C.', X, 689.5);
   txt(fechaTxt, X + W - font.widthOfTextAtSize(L(fechaTxt), SZ), 689.5);
-  txt('Señores', X, 650);
+  txt(cartaTexto('saludo', d, d._textos), X, 650);
   txt(cartaTitulo(d.empresa), X, 634);
   txt(d.ciudad || 'Bogotá D.C', X, 618);
 
   let y = 585;
-  y = parrafo('Campoalto Acesalud SAS con NIT. 830.015.970-6 presenta al estudiante ' + cartaTitulo(d.nombre) + ' identificado(a) con C.C. No. ' + d.documento +
-              ' quien cursa estudios en nuestra institución en el programa de Técnico laboral por competencias en ' + cartaTitulo(d.programa) +
-              ', quien inicia prácticas con su empresa en la modalidad de ' + (cartaTitulo(d.modalidad) || 'Contrato de Aprendizaje') + '.', y);
+  y = parrafo(cartaTexto('parrafo1', d, d._textos), y);
   y -= 14;
-  y = parrafo('Solicitamos notificar al estudiante que cuenta con 30 días calendario a partir de la fecha de firma del contrato para legalizar su práctica en la institución, ' +
-              'entregando en físico en Campoalto el formato lista de chequeo para prácticas, los documentos de la misma y la copia del contrato de aprendizaje; de no realizar este proceso ' +
-              'su práctica no será válida en la Institución. Así mismo debe asistir a la institución en los cortes mensuales según cronograma de prácticas y reportar su correspondiente calificación.', y);
+  y = parrafo(cartaTexto('parrafo2', d, d._textos), y);
   y -= 16;
-  txt('Las fechas de la firma del contrato son:', X, y);
+  txt(cartaTexto('intro_fechas', d, d._textos), X, y);
 
   // Tabla de etapas
   const x0 = 100, w1 = 150, w2 = 170, rh = 24; let ty = y - 14;
@@ -71,7 +80,7 @@ async function generarCartaFechasPdf(d){
     ty -= rh * 2;
   });
   y = ty - 30;
-  txt('Cordialmente,', X, y);
+  txt(cartaTexto('despedida', d, d._textos), X, y);
   if(cartaFirmaImg){                                     // firma manuscrita sobre el nombre
     try{
       const img = /image\/png/.test(cartaFirmaImg.slice(0, 30)) ? await pdf.embedPng(Uint8Array.from(atob(cartaFirmaImg.split(',')[1]), c=>c.charCodeAt(0)))
@@ -186,4 +195,63 @@ async function guardarFirmaCarta(){
   cartaFirmaCache = null; await cartaFirmaCargar(true);
   document.getElementById('cfModal').remove();
   toast('Firma y teléfono actualizados. Las próximas cartas saldrán con estos datos.');
+}
+
+
+/* ---------- Administrador: editar el TEXTO de la carta de fechas ---------- */
+const CT_CAMPOS = [
+  ['saludo', 'Saludo (antes del nombre de la empresa)', 1],
+  ['parrafo1', 'Párrafo 1 · presentación del estudiante', 5],
+  ['parrafo2', 'Párrafo 2 · plazo para legalizar la práctica', 7],
+  ['intro_fechas', 'Frase antes de la tabla de fechas', 1],
+  ['despedida', 'Despedida (antes de la firma)', 1]
+];
+async function abrirTextoCarta(){
+  if(!requireSupabase()) return;
+  await cartaFirmaCargar(true);
+  const old = document.getElementById('ctModal'); if(old) old.remove();
+  const m = document.createElement('div'); m.id = 'ctModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  m.innerHTML = `<div class="card" style="max-width:720px;width:100%;max-height:94vh;overflow:auto;">
+    <div class="section-bar deep">Texto de la carta de fechas</div>
+    <p class="helptext" style="text-align:justify;">Lo que escribas aquí sale en <b>todas</b> las cartas que se generen desde ahora. Las cartas ya descargadas no cambian. Para que cada carta lleve los datos del estudiante, deja estos campos tal cual (con las llaves):
+      <b>{nombre}</b> · <b>{documento}</b> · <b>{programa}</b> · <b>{modalidad}</b> · <b>{empresa}</b>. Si borras un texto y guardas, vuelve el original.</p>
+    ${CT_CAMPOS.map(([k, t, filas])=>`<label style="display:block;margin:10px 0 2px;font-weight:600;font-size:13px;">${esc(t)}</label>
+      <textarea id="ct-${k}" rows="${filas}" maxlength="1500" class="cp-in" style="width:100%;font-size:13.5px;">${esc((cartaTextos && cartaTextos[k]) || CARTA_TEXTOS_DEF[k])}</textarea>
+      <button class="ghost" type="button" style="font-size:12px;padding:3px 8px;" onclick="ctRestaurar('${k}')">↺ Texto original</button>`).join('')}
+    <p class="helptext" id="ctAviso" style="margin-top:10px;"></p>
+    <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button class="ghost" onclick="document.getElementById('ctModal').remove()">Cancelar</button>
+      <button class="ghost" type="button" onclick="ctVistaPrevia()">👁 Vista previa (PDF de ejemplo)</button>
+      <button class="primary" id="ctGuardar" onclick="ctGuardar()">Guardar texto</button></div></div>`;
+  document.body.appendChild(m);
+}
+function ctRestaurar(k){ const e = document.getElementById('ct-' + k); if(e) e.value = CARTA_TEXTOS_DEF[k]; }
+function ctLeer(){ const o = {}; CT_CAMPOS.forEach(([k])=>{ const v = (document.getElementById('ct-' + k).value || '').replace(/\s+/g, ' ').trim(); o[k] = (v === CARTA_TEXTOS_DEF[k]) ? '' : v; }); return o; }
+function ctValidar(o){
+  for(const [k, t] of CT_CAMPOS.map(c=>[c[0], c[1]])){
+    const v = o[k]; if(!v) continue;
+    const mal = (v.match(/\{[^{}]*\}/g) || []).find(c=>!/^\{(nombre|documento|programa|modalidad|empresa)\}$/.test(c));
+    if(mal) return 'En «' + t + '» el campo ' + mal + ' no existe. Usa {nombre} {documento} {programa} {modalidad} {empresa}.';
+    if(/[{}]/.test(v.replace(/\{(nombre|documento|programa|modalidad|empresa)\}/g, ''))) return 'Revisa las llaves { } en «' + t + '».';
+  }
+  return '';
+}
+async function ctVistaPrevia(){
+  const o = ctLeer(), av = document.getElementById('ctAviso'), e = ctValidar(o);
+  if(e){ av.textContent = e; av.style.color = 'var(--danger)'; return; }
+  av.textContent = ''; 
+  const hoy = new Date(), f = n=>{ const d = new Date(hoy); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  await descargarCartaFechas({ documento:'1000000000', nombre:'NOMBRE APELLIDO DE EJEMPLO', programa:'Programa de ejemplo', modalidad:'Contrato de aprendizaje', empresa:'EMPRESA DE EJEMPLO S.A.S.', ciudad:'Bogotá D.C',
+    lectiva_ini:f(-300), lectiva_fin:f(60), prod_ini:f(61), prod_fin:f(240), _textos:o });
+}
+async function ctGuardar(){
+  const o = ctLeer(), av = document.getElementById('ctAviso'), e = ctValidar(o);
+  if(e){ av.textContent = e; av.style.color = 'var(--danger)'; return; }
+  const b = document.getElementById('ctGuardar'); b.disabled = true;
+  const { error } = await sb.rpc('admin_carta_textos_guardar', { p_textos: o });
+  b.disabled = false;
+  if(error){ av.textContent = error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste carta-textos-editables-etapa172.sql?)' : ''); av.style.color = 'var(--danger)'; return; }
+  cartaFirmaCache = null; await cartaFirmaCargar(true);
+  document.getElementById('ctModal').remove(); toast('Texto de la carta guardado. Las próximas cartas saldrán con este texto.');
 }
