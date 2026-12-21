@@ -601,7 +601,7 @@ async function caAdmPintar(){
   showScreen('screen-admin-ca');
   const fn = { ins:'admin_ca_inscripciones', emp:'admin_ca_empresas', ofe:'admin_ca_ofertas', pro:'admin_ca_postulaciones' }[caAdmTab];
   if(caAdmTab==='pro'){ caCartasAdm = {}; try{ (await caRpc('admin_ca_cartas')).forEach(c=>{ caCartasAdm[c.post] = c; }); }catch(_){} }
-  if(caAdmTab==='pro'){ caContratosAdm = {}; try{ (await caRpc('admin_ca_contratos')).forEach(c=>{ caContratosAdm[c.post] = c; }); }catch(_){} try{ (await caRpc('admin_ca_contratos_extra')).forEach(c=>{ if(caContratosAdm[c.post]) Object.assign(caContratosAdm[c.post], { previo:c.previo, carta:c.carta }); }); }catch(_){} }
+  if(caAdmTab==='pro'){ caContratosAdm = {}; try{ (await caRpc('admin_ca_contratos')).forEach(c=>{ caContratosAdm[c.post] = c; }); }catch(_){} try{ (await caRpc('admin_ca_contratos_extra')).forEach(c=>{ if(caContratosAdm[c.post]) Object.assign(caContratosAdm[c.post], { previo:c.previo, carta:c.carta, carta_nombre:c.carta_nombre, carta_tamano:c.carta_tamano, carta_subida:c.carta_subida, carta_por:c.carta_por }); }); }catch(_){} }
   if(caAdmTab==='ins'){ caRespAdm = {}; try{ (await caRpc('admin_ca_respuestas') || []).forEach(r => { (caRespAdm[r.documento] = caRespAdm[r.documento] || []).push(r); }); }catch(_){} }
   try{ caAdmFull[caAdmTab] = await caRpc(fn); }catch(e){ document.getElementById('caAdmBody').innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; return; }
   caAdmFiltroPintar();
@@ -832,9 +832,13 @@ function caAdmProTabla(L){
       <td><div class="ca-acc-col">${caAdmAccionesProc(x)}${x.estado==='contratado'?'':''}<button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button>${caContratosAdm[x.id] ? `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Contrato</button>` : ''}${caContratosAdm[x.id] && caContratosAdm[x.id].carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">📎 Carta</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`;
 }
 async function caAdmMarcarContratado(id){
-  const m = prompt('¿Marcar a este estudiante como CONTRATADO?\n\nQueda contratado y su empresa ya puede diligenciar la planilla. Se le avisa al estudiante y queda en Auditoría. Si ya había subido el contrato firmado, ese se revisa aparte.\n\nMotivo (opcional):');
-  if(m === null) return;
-  try{ await caRpc('admin_ca_marcar_contratado', { p_post: id, p_motivo: m }); toast('Estudiante marcado como contratado'); caAdmPintar(); }catch(e){ toast(e.message, true); }
+  const x = (caAdmData.pro || []).find(y=>y.id === id) || {}; const r = await caFechasModal(id, { titulo:'Marcar como CONTRATADO', motivo:true, nombre:x.nombre,
+    texto:'Queda contratado y su empresa ya puede diligenciar la planilla. Se le avisa al estudiante y queda en Auditoría. Si ya había subido el contrato firmado, ese se revisa aparte.', boton:'✅ Marcar contratado' });
+  if(!r) return;
+  try{
+    if(r.ini) await caRpc('admin_ca_fechas_practica', { p_post: id, p_ini: r.ini, p_fin: r.fin });
+    await caRpc('admin_ca_marcar_contratado', { p_post: id, p_motivo: r.motivo || '' }); toast('Estudiante marcado como contratado' + (r.ini ? ' · fechas de práctica registradas' : '')); caAdmPintar();
+  }catch(e){ toast(e.message, true); }
 }
 function caAdmPro(){
   try{ const v = localStorage.getItem('caAdmVista'); if(v === 'tabla' || v === 'fichas') caAdmVista = v; }catch(_){}
@@ -850,10 +854,49 @@ function caAdmPro(){
       caFila('Estudiante', '<b>'+esc(x.nombre)+'</b>'), caFila('Documento', esc(x.documento)), caFila('Programa', esc(x.programa||'—')),
       caFila('Empresa', esc(x.empresa)), caFila('Cargo', esc(x.cargo)),
       caFila('Origen', x.origen==='estudiante'?'Se postuló':'La empresa lo llamó'), caFila('Fecha', caFmt(x.desde)), caFila('Carta de fechas', caCartaAdmHtml(x))],
-      (['seleccionado','contratado'].includes(x.estado) ? caContratoAdmHtml(x) : '') +
-      caAdmAccionesProc(x) + ` <button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button>`)).join('')}</div>`;
+      (['seleccionado','contratado'].includes(x.estado) ? caFechasPracticaHtml(x) + caContratoAdmHtml(x) : '') +
+      caGrp('Decisión', caAdmAccionesProc(x) + ` <button class="ghost" onclick="if(typeof nrAbrir==='function') nrAbrir('${x.documento}')">📊 Notas</button>`))).join('')}</div>`;
 }
 var caContratosAdm = {};
+/* ---- Grupos visuales de la ficha y fechas de la práctica ---- */
+function caGrp(titulo, cuerpo){ return `<div class="ca-grp"><div class="ca-grp-t">${titulo}</div><div class="ca-grp-b">${cuerpo}</div></div>`; }
+function caFechasPracticaHtml(x){
+  const c = caCartasAdm[x.id] || {}; const ok = !!(c.prod_ini && c.prod_fin);
+  return caGrp('📅 Fechas de la práctica', `<div class="ca-fechas-res ${ok ? 'ok' : 'falta'}">${ok ? `<span><small>Inicio</small><b>${esc(caF(c.prod_ini))}</b></span><span><small>Fin</small><b>${esc(caF(c.prod_fin))}</b></span>` : '<b>Aún sin registrar</b> <small>(inicio y fin de la práctica)</small>'}</div>
+    <button class="ghost" onclick="caFechasSolo('${x.id}')">${ok ? '✏ Cambiar fechas' : '📅 Registrar fechas'}</button>`);
+}
+async function caFechasSolo(id){
+  const x = (caAdmData.pro || []).find(y=>y.id === id) || {};
+  const r = await caFechasModal(id, { titulo:'Fechas de la práctica', nombre:x.nombre, texto:'Inicio y fin de la etapa productiva. Quedan en la carta de fechas y las ven la empresa y el estudiante.', boton:'Guardar fechas', obligatorias:true });
+  if(!r) return;
+  try{ await caRpc('admin_ca_fechas_practica', { p_post: id, p_ini: r.ini, p_fin: r.fin }); toast('Fechas de la práctica guardadas'); caAdmPintar(); }catch(e){ toast(e.message + (/does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste fechas-practica-etapa170.sql?)' : ''), true); }
+}
+/* Cuadro para pedir inicio y fin (y motivo opcional). Devuelve {ini,fin,motivo} o null si cancela */
+function caFechasModal(id, o){
+  return new Promise(res=>{
+    const c = caCartasAdm[id] || {}; const old = document.getElementById('caFmOv'); if(old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'caFmOv'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+    ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:460px;width:100%;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:92vh;overflow:auto;">
+      <h3 style="margin:0 0 4px;">${esc(o.titulo)}</h3>${o.nombre ? `<div class="aud-ref" style="margin-bottom:6px;">${esc(o.nombre)}</div>` : ''}
+      <p class="helptext" style="margin:0 0 10px;">${esc(o.texto || '')}</p>
+      <div class="ca-carta-fechas" style="margin-bottom:6px;"><label>Inicio de la práctica<input type="date" id="caFmI" value="${esc(c.prod_ini || '')}"></label><label>Fin de la práctica<input type="date" id="caFmF" value="${esc(c.prod_fin || '')}"></label></div>
+      <p class="helptext" id="caFmAv" style="margin:0 0 8px;">${o.obligatorias ? 'Las dos fechas son obligatorias.' : 'Si todavía no las tienes, déjalas vacías: podrás registrarlas después en «Fechas de la práctica».'}</p>
+      ${o.motivo ? '<label style="display:block;font-size:12.5px;">Motivo / nota (opcional)<input type="text" id="caFmM" maxlength="300" class="cp-in" style="width:100%;"></label>' : ''}
+      <div class="actions-row" style="margin-top:12px;justify-content:flex-end;"><button class="ghost" id="caFmNo">Cancelar</button><button class="primary" id="caFmSi">${esc(o.boton || 'Aceptar')}</button></div></div>`;
+    document.body.appendChild(ov);
+    const fin = v=>{ ov.remove(); res(v); };
+    ov.addEventListener('click', e=>{ if(e.target === ov) fin(null); });
+    document.getElementById('caFmNo').onclick = ()=>fin(null);
+    document.getElementById('caFmSi').onclick = ()=>{
+      const i = document.getElementById('caFmI').value, f = document.getElementById('caFmF').value, av = document.getElementById('caFmAv');
+      const mal = m=>{ av.textContent = m; av.style.color = 'var(--danger)'; };
+      if(o.obligatorias && (!i || !f)) return mal('Escribe las dos fechas.');
+      if(!!i !== !!f) return mal('Escribe las dos fechas (inicio y fin) o deja ambas vacías.');
+      if(i && f && f < i) return mal('La práctica no puede terminar antes de empezar.');
+      const m = document.getElementById('caFmM'); fin({ ini: i || null, fin: f || null, motivo: m ? m.value.trim() : '' });
+    };
+  });
+}
 function caContratoAdmHtml(x){
   const c = caContratosAdm[x.id];
   const up = (que, txt) => `<button class="ghost" onclick="caAdmSubir('${x.id}','${que}')">${txt}</button> `;
@@ -861,12 +904,15 @@ function caContratoAdmHtml(x){
   if(!c && x.estado === 'contratado') return '<span class="helptext" style="display:block;margin:4px 0;">📄 No hay un contrato firmado registrado en la plataforma (se marcó como contratado sin contrato).</span>';
   if(!c) return '<span class="helptext" style="display:block;margin:4px 0;">⏳ Esperando el contrato firmado del estudiante. También puedes subirlo tú:</span>' + up('contrato', '⬆ Subir contrato');
   const editable = c.estado !== 'aceptado';          // un contrato aceptado no se reemplaza
-  const ver = (c.previo ? '<span class="helptext" style="display:block;margin:4px 0;">📌 Contrato ya firmado antes del módulo (sin hoja de vida ni postulación).' + (c.carta ? '' : ' <b style="color:var(--danger)">Sin carta de fechas.</b>') + '</span>' : '') +
-    `<button class="ghost" onclick="caAdmVerContrato('${x.id}')">📄 Ver contrato</button> ` + dn('contrato', '⬇ Descargar contrato') + (editable ? up('contrato', '⬆ Subir / reemplazar contrato') : '') +
-    (c.previo && c.carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">📎 Ver carta de fechas</button> ` + dn('carta', '⬇ Descargar carta') : '') +
-    (c.previo && editable ? up('carta', c.carta ? '⬆ Reemplazar carta de fechas' : '⬆ Subir carta de fechas') : '');
-  if(c.estado === 'pendiente') return ver + `<button class="primary" onclick="caAdmContratoDecidir('${x.id}', true)">✔ Aceptar y confirmar contratación</button> <button class="danger" onclick="caAdmContratoDecidir('${x.id}', false)">↩ Devolver</button> `;
-  if(c.estado === 'rechazado') return ver + '<span class="helptext" style="display:block;margin:4px 0;">↩ Devuelto: ' + esc(c.observacion || '') + ' — esperando el contrato corregido (o súbelo tú arriba).</span>';
+  const nota = c.previo ? '<span class="helptext" style="display:block;margin:0 0 8px;">📌 Contrato ya firmado antes del módulo (sin hoja de vida ni postulación).' + (c.carta ? '' : ' <b style="color:var(--danger)">Sin carta de fechas.</b>') + '</span>' : '';
+  const docC = `<div class="ca-docfila"><span>📄 Contrato</span><div><button class="ghost" onclick="caAdmVerContrato('${x.id}')">Ver</button> ` + dn('contrato', 'Descargar') + (editable ? up('contrato', 'Subir / reemplazar') : '') + '</div></div>';
+  const kb = n => n ? (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB') : '';
+  const cuando = c.carta_subida ? new Date(c.carta_subida).toLocaleString('es-CO', { timeZone:'America/Bogota', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+  const detCarta = c.carta ? `<div class="ca-doc-det">✅ <b>${esc(c.carta_nombre || 'carta.pdf')}</b>${c.carta_tamano ? ' · ' + kb(c.carta_tamano) : ''}${cuando ? ' · subida el ' + esc(cuando) : ' · <i>sin fecha registrada (subida antes de este control)</i>'}${c.carta_por ? ' · por ' + (c.carta_por === 'institucion' ? '<b>la institución</b>' : '<b>el estudiante</b>') : ''}</div>` : '<div class="ca-doc-det" style="color:var(--danger);">⚠ Aún no hay carta de fechas cargada.</div>';
+  const docL = c.previo ? `<div class="ca-docfila"><span>📎 Carta de fechas</span><div>` + (c.carta ? `<button class="ghost" onclick="caAdmVerCarta('${x.id}')">Ver</button> ` + dn('carta', 'Descargar') : '') + up('carta', c.carta ? 'Reemplazar' : 'Subir carta') + '</div>' + detCarta + '</div>' : '';
+  const ver = caGrp('Documentos', nota + docC + docL);
+  if(c.estado === 'pendiente') return ver + caGrp('Revisión del contrato', `<button class="primary" onclick="caAdmContratoDecidir('${x.id}', true)">✔ Aceptar y confirmar contratación</button> <button class="danger" onclick="caAdmContratoDecidir('${x.id}', false)">↩ Devolver</button> `);
+  if(c.estado === 'rechazado') return ver + caGrp('Revisión del contrato', '<div class="ca-devuelto">↩ <b>Devuelto:</b> ' + esc(c.observacion || '') + '<br><small>Esperando el contrato corregido (o súbelo tú en «Documentos»).</small></div>');
   return ver;
 }
 /* El administrador sube o descarga el contrato / la carta de fechas del estudiante (PDF, máx. 3 MB; queda en la auditoría) */
@@ -883,13 +929,18 @@ function caAdmPdfOk(f){
 }
 async function caAdmSubir(id, que){
   const f = await caAdmElegirPdf(); if(!caAdmPdfOk(f)) return;
-  if(!confirm('¿Subir «' + f.name + '» como ' + (que === 'carta' ? 'carta de fechas' : 'contrato firmado') + ' de este estudiante? Quedará «por revisar» hasta que lo aceptes.')) return;
+  if(!confirm('¿Subir «' + f.name + '» como ' + (que === 'carta' ? 'carta de fechas' : 'contrato firmado') + ' de este estudiante?' + (que === 'carta' ? ' Reemplaza la carta anterior; el estado del contrato no cambia.' : ' Quedará «por revisar» hasta que lo aceptes.'))) return;
   try{
     const b64 = await caLeerB64(f);
-    const a = que === 'carta' ? { p_post: id, p_carta_nombre: f.name, p_carta_base64: b64 } : { p_post: id, p_nombre: f.name, p_base64: b64 };
-    const { error } = await sb.rpc('admin_ca_contrato_subir', a);
+    if(que === 'carta'){
+      const { data, error } = await sb.rpc('admin_ca_carta_reemplazar', { p_post: id, p_nombre: f.name, p_base64: b64 });
+      if(error) throw new Error(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste carta-fechas-trazabilidad-etapa171.sql?)' : ''));
+      alert('✅ Carta de fechas GUARDADA\n\nArchivo: ' + (data && data.nombre || f.name) + '\nTamaño: ' + Math.max(1, Math.round(((data && data.tamano) || f.size) / 1024)) + ' KB\n\nPulsa «Ver» en la carta para comprobarla.');
+      caAdmPintar(); return;
+    }
+    const { error } = await sb.rpc('admin_ca_contrato_subir', { p_post: id, p_nombre: f.name, p_base64: b64 });
     if(error) throw new Error(error.message + (/does not exist|Could not find/i.test(error.message) ? ' (¿ejecutaste contrato-admin-subir-etapa156.sql?)' : ''));
-    toast(que === 'carta' ? 'Carta de fechas subida' : 'Contrato subido'); caAdmPintar();
+    toast('Contrato subido'); caAdmPintar();
   }catch(e){ toast(e.message, true); }
 }
 function caAdmDescargar(data, nombreBase){
@@ -907,9 +958,13 @@ function caAdmVerCarta(id){ return spaVisorPdf('Carta de fechas', ()=>sb.rpc('ad
 function caAdmVerContrato(id){ return spaVisorPdf('Contrato firmado', ()=>sb.rpc('admin_ca_contrato_doc', { p_post: id })); }
 async function caAdmContratoDecidir(id, aceptar){
   let obs = '';
-  if(aceptar){ if(!confirm('¿Aceptar el contrato firmado? El estudiante quedará contratado y se habilitarán sus planillas de calificaciones.')) return; }
+  let fechas = null;
+  if(aceptar){ const x = (caAdmData.pro || []).find(y=>y.id === id) || {};
+    fechas = await caFechasModal(id, { titulo:'Aceptar contrato y confirmar contratación', nombre:x.nombre, texto:'El estudiante quedará contratado y se habilitarán sus planillas de calificaciones.', boton:'✔ Aceptar y confirmar' });
+    if(!fechas) return; }
   else { obs = prompt('Motivo para devolver el contrato al estudiante (por ejemplo: falta la firma de la empresa):'); if(obs === null) return; if(obs.trim().length < 5){ toast('Escribe el motivo (mínimo 5 caracteres)', true); return; } }
-  try{ await caRpc('admin_ca_contrato_decidir', { p_post: id, p_aceptar: aceptar, p_obs: obs }); toast(aceptar ? 'Contrato aceptado: contratación confirmada y planillas habilitadas' : 'Contrato devuelto al estudiante'); caAdmPintar(); }
+  try{ if(aceptar && fechas.ini) await caRpc('admin_ca_fechas_practica', { p_post: id, p_ini: fechas.ini, p_fin: fechas.fin });
+    await caRpc('admin_ca_contrato_decidir', { p_post: id, p_aceptar: aceptar, p_obs: obs }); toast(aceptar ? 'Contrato aceptado: contratación confirmada y planillas habilitadas' + (fechas.ini ? ' · fechas de práctica registradas' : '') : 'Contrato devuelto al estudiante'); caAdmPintar(); }
   catch(e){ toast(e.message + (/does not exist|Could not find/i.test(e.message) ? ' (¿ejecutaste contrato-firmado-etapa40.sql?)' : ''), true); }
 }
 async function caAdmConfirmar(id){ return caAdmMarcarContratado(id); }
