@@ -10,11 +10,12 @@
     ['Estudiante', [
       ['est-ca-a', '🟢', 'Contrato de aprendizaje · todavía NO firmó (A)', 'Las dos tarjetas nuevas y el proceso largo: inscripción, pagos, hoja de vida, postulación.'],
       ['est-ca-b', '🔵', 'Contrato de aprendizaje · YA firmó (B)', 'Sube la carta de fechas y el contrato firmado, sin hoja de vida.'],
-      ['est-pnr', '🏥', 'Práctica no remunerada · con empresa asignada', 'Empresa asignada, planilla mensual, notas, carta de presentación.'],
+      ['est-ca-noapto', '⚠️', 'Contrato de aprendizaje · NO declarado apto', 'La observación de la institución y la casilla «Responder a la institución» (ya con una respuesta de ejemplo).'],
+      ['est-pnr', '🏥', 'Práctica no remunerada · con empresa asignada', 'Empresa asignada, planilla mensual, notas, carta de presentación, chat «Mi supervisor», campana y circulares.'],
       ['est-nuevo', '🆕', 'Recién registrado · sin modalidad', 'La primera solicitud de práctica: elegir modalidad y subir documentos.']]],
     ['Empresa', [
-      ['emp-practicas', '🏢', 'Empresa de prácticas (planillas)', 'Busca al estudiante y diligencia su planilla mensual: calificaciones y firma.'],
-      ['emp-ca', '🤝', 'Empresa de contrato de aprendizaje', 'Solicitudes de aprendices, candidatos, procesos y planillas.']]]
+      ['emp-practicas', '🏢', 'Empresa de prácticas (planillas)', 'Busca al estudiante y diligencia su planilla mensual: calificaciones y firma. Incluye la campana con un comunicado y el botón «Circulares».'],
+      ['emp-ca', '🤝', 'Empresa de contrato de aprendizaje', 'Solicitudes de aprendices, candidatos, procesos y planillas. Incluye la campana con un comunicado y el botón «Circulares».']]]
   ];
   window.vpAbrirDemo = function(caso){ const pag = caso.startsWith('emp-') ? 'empresa.html' : 'estudiante.html'; const w = window.open(pag + '?demo=' + encodeURIComponent(caso), '_blank'); if(!w) toast('Tu navegador bloqueó la ventana nueva: permítela para esta página.', true); };
   window.abrirVistaPerfiles = async function(){
