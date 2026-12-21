@@ -2,7 +2,8 @@
    Se activa SOLO cuando la página se abre con ?demo=<caso> (estudiante.html o empresa.html). En ese modo la página NO se conecta a Supabase:
    un cliente de mentira responde con datos INVENTADOS y todo lo que intenta guardar, enviar o borrar se ignora (aparece el aviso «Demostración»).
    Sirve para que el administrador recorra las pantallas reales de estudiante y empresa sin ser ninguno de los dos.
-   Casos:  est-ca-a  est-ca-b  est-pnr  est-nuevo  emp-practicas  emp-ca
+   Casos:  est-ca-a  est-ca-b  est-ca-noapto  est-pnr  est-nuevo  emp-practicas  emp-ca
+   Incluye lo último: respuesta del estudiante a la institución, chat «Mi supervisor», circulares y comunicados (estudiante y empresa) y la campana 🔔.
    Va en js/ y se carga en estudiante.html y empresa.html DESPUÉS del script de Supabase y ANTES de js/supabase-client.js.
    SEGURIDAD: no usa sesión, ni claves, ni datos reales; sin ?demo= este archivo no hace nada. */
 (function(){
@@ -14,9 +15,17 @@
   const EMP = { id:'e-demo-1', nombre:'CLÍNICA DEMO DEL NORTE', razon_social:'CLÍNICA DEMO DEL NORTE', nit:'900123456-7', correo:'empresa.demo@ejemplo.co', ciudad:'Bogotá' };
 
   /* ---------- Estado de la demostración (en memoria; se pierde al recargar) ---------- */
-  const S = { ins: null, previo: null, modalidad: '', cursos: 0 };
+  const S = { ins: null, previo: null, modalidad: '', cursos: 0, resps: [], chat: [], notifLeidas: false };
+  const PDF_DEMO = 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAyMTcgPj4Kc3RyZWFtCkJUIC9GMSAyMCBUZiA3MiA3NDAgVGQgKENpcmN1bGFyIGRlIGVqZW1wbG8gLSBERU1PU1RSQUNJT04pIFRqIEVUCkJUIC9GMSAxMiBUZiA3MiA3MDAgVGQgKEVzdGUgZG9jdW1lbnRvIGVzIHNvbG8gdW5hIG11ZXN0cmEgaW52ZW50YWRhLikgVGogRVQKQlQgL0YxIDEyIFRmIDcyIDY4MCBUZCAoTm8gY29udGllbmUgZGF0b3MgcmVhbGVzIG5pIHNlIGd1YXJkYSBuYWRhLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDA1MDkgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1NzkKJSVFT0YK';
+  const OBS_NOAPTO = '• PENDIENTE NOTAS DE 2DO SEMESTRE • PENDIENTE EVALUACION DE INICIO DE PRACTICAS HTTPS://DOCS.GOOGLE.COM/FORMS/D/E/1FAIPQLSEOA1K7S5N-ZHRM9IADUKKURIFZCHSJB1CSHIYQD8JZJVTTQA/VIEWFORM';
+  const ahoraISO = ()=>new Date().toISOString(), haceH = h=>new Date(Date.now() - h * 36e5).toISOString();
+  const CIRC = [{ id:'c-demo-1', numero:'012-2026', titulo:'Cronograma de cortes mensuales de prácticas', descripcion:'Fechas de los cortes y entrega de calificaciones del primer semestre.', fecha:iso(hoy), nombre_archivo:'circular-demo.pdf', tamano:1200, creado:ahoraISO(), leida:false }];
+  const NOTIF = ()=>({ no_leidas: S.notifLeidas ? 0 : 1, lista:[{ id:2, creado:haceH(2), titulo:'Comunicado de ejemplo', mensaje:'Este es un mensaje de muestra enviado por la institución. En la plataforma real llega a la campana y, si se elige, al correo.', leida:S.notifLeidas },
+     { id:1, creado:haceH(30), titulo:'Nueva circular: Cronograma de cortes mensuales de prácticas', mensaje:'Ya está disponible una nueva circular. Léela en la plataforma.', leida:true }] });
+  const CHAT_SUP = ()=>{ if(!S.chat.length) S.chat = [{ de:'supervisor', texto:'Hola, soy tu supervisor de prácticas. ¿Te sirve el martes a las 9:00 a. m. para la visita?', creado:haceH(1) }]; return S.chat; };
   if(CASO === 'est-ca-a'){ S.modalidad = 'Contrato de Aprendizaje'; }
   if(CASO === 'est-ca-b'){ S.modalidad = 'Contrato de Aprendizaje'; }
+  if(CASO === 'est-ca-noapto'){ S.modalidad = 'Contrato de Aprendizaje'; S.ins = 'no_apto'; S.resps = [{ texto:'Ya estoy al día con mis pagos. Y notas.', creado:haceH(20), leida:false }]; }
   if(CASO === 'est-pnr' || CASO === 'emp-practicas'){ S.modalidad = 'Prácticas No Remuneradas'; }
   if(CASO === 'est-nuevo'){ S.modalidad = ''; }
 
@@ -39,7 +48,7 @@
   const hv = { perfil:'Auxiliar en formación con vocación de servicio, puntual y responsable. Busco aplicar mis conocimientos en un entorno clínico.', telefono:'3001234567', ciudad:'Bogotá', disponibilidad:'Inmediata', habilidades:'Trabajo en equipo, comunicación, toma de signos vitales', idiomas:'', herramientas:'Word, Excel', logros:'', formacion:[{ titulo:'Técnico en Auxiliar de Enfermería', institucion:'Politécnico Campoalto', anio:'2026' }], experiencia:[], cursos:[] };
   function caEstado(){
     const aplica = S.modalidad === 'Contrato de Aprendizaje';
-    const i = S.ins ? { id:'i-demo', estado: S.ins, pagos: S.ins === 'apto', observacion:'', hv_completa: S.ins === 'apto', hv: S.ins === 'apto' ? hv : null } : null;
+    const i = S.ins ? { id:'i-demo', estado: S.ins, pagos: S.ins === 'apto', observacion: S.ins === 'no_apto' ? OBS_NOAPTO : '', hv_completa: S.ins === 'apto', hv: S.ins === 'apto' ? hv : null } : null;
     return { aplica, nombre:'ANA MARÍA DEMO PÉREZ', programa:PROG, inscripcion:i, postulacion:null, historial:[],
       ofertas: S.ins === 'apto' ? [{ id:'o-demo-1', empresa:'ALMACENES DEMO SAS', cargo:'Auxiliar de enfermería', cupos:3, ciudad:'Bogotá', jornada:'Lunes a viernes 7:00-15:00', funciones:'Apoyo en toma de signos vitales, registro de pacientes y acompañamiento al personal de enfermería.' }] : [] };
   }
@@ -75,7 +84,15 @@
       if(CASO !== 'est-pnr') return { aplica:false, modalidad:S.modalidad };
       return { aplica:true, programa:PROG, jornada:'Mañana', ventana:{ abierta:true }, cupos:[], historial:[], asignacion:{ empresa:EMP.nombre, jornada:'Mañana', direccion:'Calle 100 # 15-20', ciudad:'Bogotá', telefono:'6011234567', contacto:'Laura Gómez (Jefe de enfermería)', fecha_inicio:mas(-60), fecha_fin:mas(120), horario:'7:00 a.m. a 1:00 p.m.', dias:'Lunes a viernes', funciones:'Apoyo en toma de signos vitales, higiene y confort del paciente, y registro en historia clínica.', requisitos:'Carné de vacunación al día y uniforme blanco.' } };
     },
-    notif_mias: ()=>[], admin_notif_mias: ()=>[], est_circ_lista: ()=>[], est_mis_cartas: ()=>[], est_actas_lista: ()=>[], emp_actas_lista: ()=>[],
+    notif_mias: ()=>NOTIF(), notif_leidas: ()=>{ S.notifLeidas = true; return null; }, admin_notif_mias: ()=>[],
+    est_circ_lista: ()=>CIRC, est_circ_doc: ()=>({ nombre_archivo:'circular-demo.pdf', tamano:1200, base64:PDF_DEMO }),
+    emp_ce_circ_lista: ()=>CIRC, emp_ce_circ_doc: ()=>({ nombre_archivo:'circular-demo.pdf', tamano:1200, base64:PDF_DEMO }),
+    est_ca_respuestas: ()=>S.resps,
+    est_ca_responder: a=>{ const t = String((a && a.p_texto) || '').trim(); if(t.length >= 3){ S.resps.unshift({ texto:t, creado:ahoraISO(), leida:false }); } try{ toast('🎬 Demostración: así se vería tu respuesta; no se envió a nadie.', false); }catch(_){} return { ok:true }; },
+    est_svchat_hilos: ()=>(CASO === 'est-pnr' || CASO === 'est-ca-a') ? [{ supervisor:'sup-demo', nombre:'SUPERVISOR DE EJEMPLO', sin_leer: S.chat.some(m=>m.de === 'estudiante') ? 0 : 1, ultimo:haceH(1) }] : [],
+    est_svchat_mensajes: ()=>CHAT_SUP().slice(),
+    est_svchat_enviar: a=>{ const t = String((a && a.p_texto) || '').trim(); if(t){ CHAT_SUP(); S.chat.push({ de:'estudiante', texto:t, creado:ahoraISO() }); } return { ok:true }; },
+    est_mis_cartas: ()=>[], est_actas_lista: ()=>[], emp_actas_lista: ()=>[],
     est_rot_estado: ()=>({ aplica:false }), est_cm_estado: ()=>null, est_cambio_estado: ()=>null,
     dp_estado: ()=>({ aceptado:true }), presencia_ping: ()=>({ ok:true }), presencia_ping_personal: ()=>({ ok:true }),
     chat_ext_mensajes: ()=>[], chat_ext_estado: ()=>({}), correos_cola_ultimo: ()=>null,
@@ -147,7 +164,7 @@
         if(CASO === 'est-nuevo'){ setTimeout(()=>{ try{ showEstTab('sp'); }catch(_){} }, 600); }
       }else if(CASO === 'emp-practicas'){
         state.token = 'demo'; state.pendingRole = 'empresa'; state.currentUserNombre = EMP.nombre; state.currentUserEmail = EMP.correo;
-        goRole('empresa'); state.token = 'demo';
+        goRole('empresa'); state.token = 'demo'; state.role = 'empresa';
         const d = document.getElementById('lookupDoc'); if(d) d.value = DOC;
         if(typeof doLookup === 'function') await doLookup();
       }else if(CASO === 'emp-ca'){
