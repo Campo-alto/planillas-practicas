@@ -159,9 +159,9 @@ const CP_SIN = 'EMPRESA POR REGISTRAR';   // empresa interna mientras la institu
       if(sin){
         // Sin empresa no se puede aceptar: se oculta el botón de aceptar hasta asignarla
         h = h.replace(/<button class="primary" onclick="caAdmContratoDecidir\('[^']+', true\)">[^<]*<\/button>/, '');
-        return '<span class="helptext" style="display:block;margin:4px 0;color:var(--danger);">⚠ Falta la empresa: elígela de la lista o regístrala para poder aceptar.</span>' + btn + h;
+        return caGrp('🏢 Empresa', '<span class="helptext" style="display:block;margin:0 0 8px;color:var(--danger);">⚠ Falta la empresa: elígela de la lista o regístrala para poder aceptar.</span>' + btn) + h;
       }
-      return btn + `<button class="ghost" type="button" onclick="cpAcceso('${esc(x.id)}', false)">🔑 Acceso de la empresa</button> ` + h;
+      return caGrp('🏢 Empresa', btn + `<button class="ghost" type="button" onclick="cpAcceso('${esc(x.id)}', false)">🔑 Acceso de la empresa</button>`) + h;
     }catch(_){ return h; }
   };
   window.cpEmpAbrir = async function(post){
