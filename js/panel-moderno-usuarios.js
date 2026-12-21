@@ -8,7 +8,7 @@
   if(typeof showScreen !== 'function') return;
   const PANTALLAS = ['screen-estudiante', 'screen-empresa', 'screen-supervisor', 'screen-lookup', 'screen-ca-panel'];
   const e = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const EMO = [[/ruta/i, '🧭'], [/datos|perfil|hoja de vida/i, '🪪'], [/asign|cupo|lugar|empresa/i, '📍'], [/nota|competen/i, '📝'], [/control|firma|cumpl/i, '✍️'],
+  const EMO = [[/circular/i, '📄'], [/ruta/i, '🧭'], [/datos|perfil|hoja de vida/i, '🪪'], [/asign|cupo|lugar|empresa/i, '📍'], [/nota|competen/i, '📝'], [/control|firma|cumpl/i, '✍️'],
                [/solicitud|postul|oferta/i, '📂'], [/contrato|convenio/i, '🤝'], [/carta/i, '✉️'], [/planilla/i, '📋'], [/visita|supervis/i, '🧭'], [/buscar|estudiante/i, '🔎'],
                [/inasist|asistencia|cambio/i, '🩺'], [/concepto/i, '🏢']];
   const emoji = t => { const m = EMO.find(x=>x[0].test(t)); return m ? m[1] : '📌'; };
@@ -90,6 +90,12 @@
     if(!pant){ cl.remove('pm-side', 'pm-u'); document.querySelectorAll('.pmu-oculta').forEach(x=>x.classList.remove('pmu-oculta')); ult = ''; return; }
     crearBarra(); cl.add('pm-side', 'pm-u');
     const ss = secciones(pant);
+    // Empresas: «Circulares» en el menú (solo si hay circulares dirigidas a ella; cieLista/cieAbrir vienen de circulares-empresa.js)
+    if((pant.id === 'screen-lookup' || pant.id === 'screen-empresa' || pant.id === 'screen-ca-panel') && state.token && (state.role === 'empresa' || state.role === 'empresa_ca')
+       && typeof cieLista !== 'undefined' && cieLista.length && typeof cieAbrir === 'function'){
+      const nu = cieLista.filter(c=>!c.leida).length;
+      ss.push({ t: '📄 Circulares' + (nu ? ' (' + nu + ' nueva' + (nu > 1 ? 's' : '') + ')' : ''), ext: true, abrir: ()=>cieAbrir() });
+    }
     if(pant.id !== ult){ ult = pant.id; sel = ''; }
     const ssP = ss.filter(s=>!s.ext);                        // secciones propias de esta pantalla (las «ext» solo navegan a otro panel)
     if(!ssP.some(s=>s.t === sel)){ const a = ssP.find(s=>s.activo); sel = (pant.id === 'screen-ca-panel' && ssP.length && !ssP[0].tab) ? ssP[0].t : (a ? a.t : (ssP.length ? ssP[0].t : '')); }
