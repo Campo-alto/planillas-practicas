@@ -106,6 +106,17 @@ function exeKpis(D){
   return '<div class="exe-kpis">' + k(prom, 'Promedio planilla') + k(num.length + '/' + pl.length, 'Meses calificados') + k(pl.filter(m=>m.firma_empresa).length + '/' + pl.length, 'Firmas empresa') +
     k(Array.isArray(D.inasistencias) ? D.inasistencias.length : '—', 'Inasistencias') + k(vis, 'Visitas') + k(nd, 'Documentos') + k((D.linea_tiempo || []).length, 'Eventos') + '</div>';
 }
+function exePrevia(x){
+  const pl = x.planilla || [], num = pl.map(m=>Number(m.promedio)).filter(n=>isFinite(n) && n > 0), prom = num.length ? (num.reduce((a, b)=>a + b, 0) / num.length).toFixed(2) : '—';
+  return '<div class="note-box" style="margin:8px 0;"><b>Práctica ' + exeE(x.numero) + ' · ' + exeE(x.modalidad) + '</b> ' + exeBadge(x.finalizada ? 'Finalizada' : 'No finalizada', x.finalizada ? 'ok' : 'warn') +
+    '<div style="margin:6px 0;">' + exeKV([['Programa', x.programa], ['Semestre', x.semestre], ['Periodo', x.periodo], ['Sede', x.sede], ['Rotación', x.rotacion], ['Archivada', exeF(x.archivada)], ['Autorizó', x.autorizado_por], ['Motivo', x.motivo], ['Promedio de la planilla', prom]]) + '</div>' +
+    ((x.empresas || []).length ? '<h4 style="margin:8px 0 4px;">Empresa / lugar</h4>' + exeTabla(['Empresa', 'Dirección', 'Ciudad', 'Teléfono', 'Estado'], x.empresas.map(e=>[exeV(e.empresa), exeV(e.direccion), exeV(e.ciudad), exeV(e.telefono), exeV(e.estado)])) : '') +
+    '<h4 style="margin:8px 0 4px;">Planilla y notas</h4>' + exeTabla(['Mes', 'Sitio', 'Inicio', 'Fin', 'Ser', 'Desempeño', 'Producto', 'Conocimiento', 'Promedio', 'Firma empresa', 'Firma estudiante'],
+      pl.map(m=>[exeE(m.mes), exeV(m.sitio), exeF(m.inicio), exeF(m.fin), exeV(m.ser), exeV(m.desempeno), exeV(m.producto), exeV(m.conocimiento), '<b>' + exeV(m.promedio) + '</b>', m.firma_empresa ? '✔' : '—', m.firma_estudiante ? '✔' : '—'])) +
+    ((x.visitas || []).length ? '<h4 style="margin:8px 0 4px;">Visitas de supervisión</h4>' + exeTabla(['Supervisor', 'Estado', 'Asignada'], x.visitas.map(v=>[exeV(v.supervisor), exeV(v.estado), exeF(v.asignada)])) : '') +
+    ((x.inasistencias || []).length ? '<h4 style="margin:8px 0 4px;">Inasistencias</h4>' + exeTabla(['Desde', 'Hasta', 'Tipo', 'Estado', 'Motivo'], x.inasistencias.map(i=>[exeF(i.desde), exeF(i.hasta), exeV(i.tipo), exeV(i.estado), exeV(i.motivo)])) : '') +
+    ((x.cambios_empresa || []).length ? '<h4 style="margin:8px 0 4px;">Cambios de empresa</h4>' + exeTabla(['Fecha', 'Empresa', 'Estado', 'Motivo'], x.cambios_empresa.map(i=>[exeF(i.fecha), exeV(i.empresa), exeV(i.estado), exeV(i.motivo)])) : '') + '</div>';
+}
 function exeCuerpo(D){
   const p = D.persona || {}, pr = D.practica || {}, ca = D.contrato_aprendizaje || {}, h = [];
   h.push(exeSec('👤 Datos personales y de contacto', exeKV([['Nombre', p.nombre], ['Documento', (p.tipo_documento ? p.tipo_documento + ' ' : '') + p.documento], ['Correo', p.correo], ['Teléfono', p.telefono],
@@ -144,9 +155,10 @@ function exeCuerpo(D){
   const ina = D.inasistencias, su = D.suspensiones, cb = D.cambios || {}, an = D.practicas_anteriores;
   h.push(exeSec('🩺 Inasistencias y suspensiones', exeNo(ina) + (Array.isArray(ina) ? '<h4 style="margin:4px 0;">Inasistencias</h4>' + exeTabla(['Desde', 'Hasta', 'Tipo', 'Estado', 'Reportó', 'Motivo'], ina.map(i=>[exeF(i.desde), exeF(i.hasta), exeE(i.tipo), exeE(i.estado), exeE(i.reportado_por), exeV(i.motivo)])) : '') +
     exeNo(su) + (Array.isArray(su) ? '<h4 style="margin:10px 0 4px;">Suspensiones de la práctica</h4>' + exeTabla(['Tipo', 'Inicio', 'Fecha prevista', 'Reintegro', 'Estado'], su.map(i=>[exeE(i.tipo), exeF(i.inicio), exeF(i.prevista), exeF(i.reintegro), exeE(i.estado)])) : '')));
-  h.push(exeSec('🔁 Cambios y prácticas anteriores', exeNo(cb) + (cb.empresa ? '<h4 style="margin:4px 0;">Cambios de empresa</h4>' + exeTabla(['Fecha', 'Empresa', 'Estado', 'Motivo'], cb.empresa.map(i=>[exeF(i.fecha), exeV(i.empresa), exeE(i.estado), exeV(i.motivo)])) +
+  h.push(exeSec('🔁 Cambios de empresa y de modalidad', exeNo(cb) + (cb.empresa ? '<h4 style="margin:4px 0;">Cambios de empresa</h4>' + exeTabla(['Fecha', 'Empresa', 'Estado', 'Motivo'], cb.empresa.map(i=>[exeF(i.fecha), exeV(i.empresa), exeE(i.estado), exeV(i.motivo)])) +
       '<h4 style="margin:10px 0 4px;">Cambios de modalidad</h4>' + exeTabla(['Fecha', 'De', 'A', 'Estado'], (cb.modalidad || []).map(i=>[exeF(i.fecha), exeE(i.de), exeE(i.a), exeE(i.estado)])) : '') +
-    exeNo(an) + (Array.isArray(an) ? '<h4 style="margin:10px 0 4px;">Prácticas anteriores archivadas</h4>' + exeTabla(['N.°', 'Modalidad', 'Programa', 'Finalizada', 'Archivada', 'Motivo'], an.map(i=>[exeE(i.numero), exeE(i.modalidad), exeE(i.programa), i.finalizada ? 'Sí' : 'No', exeF(i.archivada), exeV(i.motivo)])) : '')));
+    ''));
+  h.push(exeSec('🗃 Prácticas anteriores archivadas (con sus notas y su historia)', exeNo(an) + (Array.isArray(an) ? (an.length ? an.map(exePrevia).join('') : '<p class="helptext">Sin prácticas anteriores archivadas.</p>') : '')));
   const ob = D.observaciones;
   if(ob && ob.sin_permiso) h.push(exeSec('📝 Observaciones de seguimiento', '<p class="helptext">Tu rol no tiene habilitado «Seguimiento de estudiantes», por eso no se muestran.</p>'));
   else h.push(exeSec('📝 Observaciones de seguimiento', exeNo(ob) + (Array.isArray(ob) ? exeTabla(['Fecha', 'Tipo', 'Estado', 'Observación', 'Autor'], ob.map(i=>[exeF(i.fecha), exeE(i.tipo), exeE(i.estado), exeE(i.texto), exeV(i.autor)])) : '')));
