@@ -40,6 +40,7 @@ async function svCargar(){
   const { data, error } = await sb.rpc('sup_mis_visitas', { p_token: state.token });
   if(error){ c.innerHTML = '<div class="section-bar deep">Mis visitas asignadas</div><p style="color:var(--muted);font-size:13px;">No se pudo cargar la lista (' + esc(error.message) + ').</p>'; return; }
   svVisitas = data || [];
+  await svDirCargar(svVisitas.map(v => v.documento));
   svDatosSol = {}; try{ const rd = await sb.rpc('sup_datos_solicitud', { p_token: state.token }); (rd.data || []).forEach(x=>{ svDatosSol[x.documento] = x; }); }catch(_){}
   svFechas = {}; try{ const r = await sb.rpc('sup_visitas_fechas', { p_token: state.token }); (r.data || []).forEach(x=>{ (svFechas[x.documento] = svFechas[x.documento] || {})[x.visita] = x; }); }catch(_){}
   const f = iso => new Date(iso).toLocaleDateString('es-CO', { timeZone:'America/Bogota', day:'2-digit', month:'2-digit', year:'numeric' });
@@ -48,7 +49,7 @@ async function svCargar(){
     ? '<p class="helptext">Estos estudiantes están bajo tu responsabilidad: ningún otro supervisor puede ver su información mientras la visita esté asignada a ti. En RLP y RAP, después de visitar el lugar debes registrar tu <b>concepto</b>: si es apto la empresa recibe su acceso; si no, el estudiante podrá elegir otro lugar.</p><div class="cupos-wrap"><table class="cupos-table sv-ap"><thead><tr><th>Estudiante</th><th>Modalidad</th><th>Lugar de prácticas</th><th>Asignada y fechas de visita</th><th></th></tr></thead><tbody>' +
       svVisitas.map((v,i)=>{ const l = v.lugar; return `<tr data-prog="${esc(v.programa || '')}"><td><b>${esc(v.nombre || '')}</b><br><span class="aud-ref">Doc. ${esc(v.documento)}</span>${v.nota ? '<br><i>' + esc(v.nota) + '</i>' : ''}<br>${typeof jiContactoHtml === 'function' ? jiContactoHtml(v.jefe) : ''}</td>
         <td>${esc(v.modalidad)}</td>
-        <td>${l ? '<b>' + esc(l.nombre) + '</b>' + (l.intento > 1 ? ' <span class="aud-ref">(lugar n.º ' + l.intento + ')</span>' : '') + '<br><span class="aud-ref">' + esc([l.direccion, l.ciudad].filter(Boolean).join(', ') || '—') + '<br>Contacto: ' + esc(l.contacto || '—') + (l.telefono ? ' · ' + esc(l.telefono) : '') + '</span><br>' + etq(l) + (l.observaciones ? '<br><i>' + esc(l.observaciones) + '</i>' : '') : esc(v.sitio || '—')}${svDatosHtml(v.documento)}</td>
+        <td>${l ? '<b>' + esc(l.nombre) + '</b>' + (l.intento > 1 ? ' <span class="aud-ref">(lugar n.º ' + l.intento + ')</span>' : '') + '<br><span class="aud-ref">' + esc([l.direccion, l.ciudad].filter(Boolean).join(', ') || '—') + '<br>Contacto: ' + esc(l.contacto || '—') + (l.telefono ? ' · ' + esc(l.telefono) : '') + '</span><br>' + etq(l) + (l.observaciones ? '<br><i>' + esc(l.observaciones) + '</i>' : '') : esc(v.sitio || '—') + svDirHtml(v.documento)}${svDatosHtml(v.documento)}</td>
         <td class="aud-nw">${f(v.asignada)}<br>${svFechasHtml(v.documento)}</td>
         <td>${typeof svcBoton === 'function' ? svcBoton(v.documento) : ''} ${svPuede('supv_registrar') || svPuede('supv_mis_visitas') ? `<button class="primary" onclick="svAbrir(${i})">Abrir</button>` : ''} ${svPuede('supv_fechas') ? `<button class="ghost" onclick="svFechaModal('${esc(v.documento)}', null)">📅 ${svEsRap(v.modalidad) ? 'Fecha de la reunión' : 'Fecha de visita'}</button>` : ''} ${svPuede('supv_registrar') && l && l.estado === 'pendiente' ? `<button class="primary" onclick="svConcepto(${i})">Concepto del lugar</button>` : ''} ${svPuede('supv_registrar') ? `<button class="ghost" onclick="svFinalizar(${i})">Finalizar seguimiento</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>'
     : '<p style="color:var(--muted);font-size:13.5px;">No tienes visitas asignadas por ahora. Cuando el supervisor general te asigne una, la verás aquí y recibirás un correo.</p>');
@@ -181,6 +182,23 @@ function svTarjetaDisp(){
   if(!c){ const a = svTarjeta(); if(!a) return null; c = document.createElement('div'); c.className = 'card'; c.id = 'svDispCard'; a.parentNode.insertBefore(c, a.nextSibling); }
   return c;
 }
+// Dirección del lugar de la visita (sale de la base según la modalidad; si falta el SQL de la etapa 176, simplemente no se muestra)
+var svDir = {};
+async function svDirCargar(docs){
+  try{
+    const lista = Array.from(new Set((docs || []).filter(Boolean)));
+    if(!lista.length) return;
+    const { data, error } = await sb.rpc('sup_direcciones', { p_token: state.token, p_docs: lista });
+    if(error) return;
+    (data || []).forEach(x => { svDir[x.documento] = x; });
+  }catch(_){}
+}
+function svDirHtml(doc){
+  const d = svDir[doc];
+  if(!d || !d.direccion) return '<br><span class="aud-ref">📍 Dirección no registrada</span>';
+  const txt = d.direccion + (d.ciudad ? ', ' + d.ciudad : '');
+  return '<br><span class="aud-ref">📍 ' + esc(txt) + '</span> <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener noreferrer">🗺 Ver mapa</a>';
+}
 // En el celular cada fila de la tabla se muestra como una tarjeta: se copia el título de cada columna a cada celda (data-l) y el CSS lo usa.
 function svApilar(root){
   if(!root) return;
@@ -198,10 +216,11 @@ async function svDisponibles(){
   const l = document.getElementById('svDispLista'); if(!l) return;
   if(error){ l.innerHTML = '<p style="color:var(--muted);font-size:13px;">No se pudo cargar la lista (' + esc(error.message) + ')' + (/does not exist|Could not find/i.test(error.message) ? ' ¿Ejecutaste visitas-fechas-etapa42.sql?' : '') + '</p>'; return; }
   svDisp = data || [];
+  await svDirCargar(svDisp.map(e => e.documento));
   l.innerHTML = !svDisp.length ? '<p style="color:var(--muted);font-size:13.5px;">No hay estudiantes disponibles' + (q ? ' con esa búsqueda' : ' por ahora') + '.</p>' :
     '<div class="cupos-wrap"><table class="cupos-table sv-ap"><thead><tr><th>Estudiante</th><th>Contacto</th><th>Modalidad / programa</th><th>Lugar de prácticas</th><th>Inicio</th><th>Fin</th><th>Visitas</th><th></th></tr></thead><tbody>' +
     svDisp.map((e,i)=>`<tr data-prog="${esc(e.programa || '')}"><td><b>${esc(e.nombre || '')}</b><br><span class="aud-ref">Doc. ${esc(e.documento)}</span></td>
-      <td><span class="aud-ref">${esc(e.telefono || '—')}<br>${esc(e.correo || '—')}</span></td><td>${esc(e.modalidad || '—')}<br><span class="aud-ref">${esc(e.programa || '')}</span></td><td><b>${esc(e.sitio || '—')}</b></td><td class="aud-nw">${svFechaSolo(e.fecha_inicio)}</td><td class="aud-nw">${svFechaSolo(e.fecha_fin)}</td>
+      <td><span class="aud-ref">${esc(e.telefono || '—')}<br>${esc(e.correo || '—')}</span></td><td>${esc(e.modalidad || '—')}<br><span class="aud-ref">${esc(e.programa || '')}</span></td><td><b>${esc(e.sitio || '—')}</b>${svDirHtml(e.documento)}</td><td class="aud-nw">${svFechaSolo(e.fecha_inicio)}</td><td class="aud-nw">${svFechaSolo(e.fecha_fin)}</td>
       <td class="aud-nw">${svEsRap(e.modalidad) ? `<span class="aud-ref">Reunión única: ${e.hecha1 && e.hecha2 ? '✔ hecha' : (e.fecha1 ? svFmtFecha({ fecha:e.fecha1 }) : 'pendiente')}</span>` : `<span class="aud-ref">V1: ${e.hecha1 ? '✔ hecha' : (e.fecha1 ? svFmtFecha({ fecha:e.fecha1 }) : 'pendiente')}<br>V2: ${e.hecha2 ? '✔ hecha' : (e.fecha2 ? svFmtFecha({ fecha:e.fecha2 }) : 'pendiente')}</span>`}</td>
       <td>${typeof svcBoton === 'function' ? svcBoton(e.documento) : ''} <button class="primary" onclick="svTomar(${i})">Tomar y programar</button></td></tr>`).join('') + '</tbody></table></div>';
   svProgInit('svDispCard', 'disp', '#svDispLista'); svApilar(c); if(typeof svcMarcas === 'function') svcMarcas();
