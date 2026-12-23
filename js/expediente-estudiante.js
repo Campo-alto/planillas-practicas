@@ -106,6 +106,23 @@ function exeKpis(D){
   return '<div class="exe-kpis">' + k(prom, 'Promedio planilla') + k(num.length + '/' + pl.length, 'Meses calificados') + k(pl.filter(m=>m.firma_empresa).length + '/' + pl.length, 'Firmas empresa') +
     k(Array.isArray(D.inasistencias) ? D.inasistencias.length : '—', 'Inasistencias') + k(vis, 'Visitas') + k(nd, 'Documentos') + k((D.linea_tiempo || []).length, 'Eventos') + '</div>';
 }
+function exeTieneDatos(o){ if(o === null || o === undefined || o === '' || o === false) return false; if(typeof o !== 'object') return true; return Object.keys(o).some(k=>exeTieneDatos(o[k])); }
+function exeTexto(t, v){ return v ? '<div style="margin:4px 0;"><small style="display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:#778;">' + exeE(t) + '</small><div style="white-space:pre-wrap;overflow-wrap:anywhere;">' + exeE(v) + '</div></div>' : ''; }
+function exeEval(ev){
+  if(!ev || ev.no_disponible) return '<p class="helptext">No disponible en este momento.</p>';
+  const r = ev.revision || {}, sv = ev.supervision || {}, es = sv.estudiante || {}, je = sv.jefe || {}, os = sv.obs_supervisor || {};
+  if(!exeTieneDatos(ev)) return '<p class="helptext">Aún no hay datos registrados en las visitas de supervisión ni en la revisión de funciones.</p>';
+  const si = b=>b ? '✔ firmada' : '— sin firma';
+  let h = '';
+  if(exeTieneDatos(r)) h += '<h4 style="margin:4px 0;">Revisión de funciones</h4>' + exeKV([['Fecha', r.fecha ? exeF(r.fecha) : ''], ['Modalidad de la visita', r.modalidad_visita], ['Sitio', r.sitio], ['Área', r.area], ['Jefe inmediato', r.jefe_inmediato], ['Supervisor', r.supervisor], ['Tutor', r.tutor],
+    ['Firma del jefe', si(r.firma_jefe)], ['Firma del estudiante', si(r.firma_estudiante)], ['Firma del supervisor', si(r.firma_supervisor)]]) +
+    exeTexto('Funciones asignadas', r.funciones_asignadas) + exeTexto('Aceptación de funciones', r.aceptacion_funciones) + exeTexto('Observaciones de mejora', r.observaciones_mejora) + exeTexto('Compromisos', r.compromisos);
+  if(exeTieneDatos(sv)) h += '<h4 style="margin:12px 0 4px;">Visita de supervisión (evaluación del jefe inmediato y observaciones)</h4>' + exeKV([['Fecha', sv.fecha ? exeF(sv.fecha) : ''], ['Modalidad de la visita', sv.modalidad_visita], ['Sitio', sv.sitio], ['Área', sv.area], ['Jefe inmediato', sv.jefe_inmediato], ['Supervisor', sv.supervisor]]) +
+    '<div style="margin-top:8px;"><b>Jefe inmediato</b> · ' + si(je.firma) + '</div>' + exeTexto('Pregunta 1', je.p1) + exeTexto('Pregunta 2', je.p2) + exeTexto('Comentarios del jefe', je.comentarios) +
+    '<div style="margin-top:8px;"><b>Estudiante</b> · ' + si(es.firma) + '</div>' + exeTexto('Pregunta 1', es.p1) + exeTexto('Pregunta 2', es.p2) + exeTexto('Comentarios del estudiante', es.comentarios) +
+    '<div style="margin-top:8px;"><b>Supervisor</b> · ' + si(os.firma) + '</div>' + exeTexto('Comentarios del supervisor', os.comentarios);
+  return h;
+}
 function exePrevia(x){
   const pl = x.planilla || [], num = pl.map(m=>Number(m.promedio)).filter(n=>isFinite(n) && n > 0), prom = num.length ? (num.reduce((a, b)=>a + b, 0) / num.length).toFixed(2) : '—';
   return '<div class="note-box" style="margin:8px 0;"><b>Práctica ' + exeE(x.numero) + ' · ' + exeE(x.modalidad) + '</b> ' + exeBadge(x.finalizada ? 'Finalizada' : 'No finalizada', x.finalizada ? 'ok' : 'warn') +
@@ -113,6 +130,7 @@ function exePrevia(x){
     ((x.empresas || []).length ? '<h4 style="margin:8px 0 4px;">Empresa / lugar</h4>' + exeTabla(['Empresa', 'Dirección', 'Ciudad', 'Teléfono', 'Estado'], x.empresas.map(e=>[exeV(e.empresa), exeV(e.direccion), exeV(e.ciudad), exeV(e.telefono), exeV(e.estado)])) : '') +
     '<h4 style="margin:8px 0 4px;">Planilla y notas</h4>' + exeTabla(['Mes', 'Sitio', 'Inicio', 'Fin', 'Ser', 'Desempeño', 'Producto', 'Conocimiento', 'Promedio', 'Firma empresa', 'Firma estudiante'],
       pl.map(m=>[exeE(m.mes), exeV(m.sitio), exeF(m.inicio), exeF(m.fin), exeV(m.ser), exeV(m.desempeno), exeV(m.producto), exeV(m.conocimiento), '<b>' + exeV(m.promedio) + '</b>', m.firma_empresa ? '✔' : '—', m.firma_estudiante ? '✔' : '—'])) +
+    '<h4 style="margin:10px 0 4px;">Evaluación de las visitas y revisión de funciones</h4>' + exeEval(x.evaluacion) +
     ((x.visitas || []).length ? '<h4 style="margin:8px 0 4px;">Visitas de supervisión</h4>' + exeTabla(['Supervisor', 'Estado', 'Asignada'], x.visitas.map(v=>[exeV(v.supervisor), exeV(v.estado), exeF(v.asignada)])) : '') +
     ((x.inasistencias || []).length ? '<h4 style="margin:8px 0 4px;">Inasistencias</h4>' + exeTabla(['Desde', 'Hasta', 'Tipo', 'Estado', 'Motivo'], x.inasistencias.map(i=>[exeF(i.desde), exeF(i.hasta), exeV(i.tipo), exeV(i.estado), exeV(i.motivo)])) : '') +
     ((x.cambios_empresa || []).length ? '<h4 style="margin:8px 0 4px;">Cambios de empresa</h4>' + exeTabla(['Fecha', 'Empresa', 'Estado', 'Motivo'], x.cambios_empresa.map(i=>[exeF(i.fecha), exeV(i.empresa), exeV(i.estado), exeV(i.motivo)])) : '') + '</div>';
@@ -137,8 +155,9 @@ function exeCuerpo(D){
   }
   h.push(exeSec('🏢 Empresa, lugar y supervisión', lug));
   const pl = Array.isArray(D.planilla) ? D.planilla : [];
-  h.push(exeSec('📋 Planilla mes a mes', exeNo(D.planilla) + (Array.isArray(D.planilla) ? exeTabla(['Mes', 'Sitio', 'Inicio', 'Fin', 'Ser', 'Desempeño', 'Producto', 'Conocimiento', 'Promedio', 'Firma empresa', 'Firma estudiante'],
+  h.push(exeSec('📋 Planilla mes a mes', exeNo(D.planilla) + (Array.isArray(D.planilla) && !pl.some(m=>m.sitio || m.inicio || m.fin || m.ser != null || m.desempeno != null || m.producto != null || m.conocimiento != null || m.observaciones) ? '<p class="helptext">La planilla mensual aún no tiene sitio, fechas ni notas diligenciados' + (pl.some(m=>m.firma_estudiante) ? ' (solo hay firmas del estudiante)' : '') + '. En RAP y RLP la evaluación del jefe inmediato se registra en las visitas: mírala en «Visitas de supervisión y evaluación».</p>' : '') + (Array.isArray(D.planilla) ? exeTabla(['Mes', 'Sitio', 'Inicio', 'Fin', 'Ser', 'Desempeño', 'Producto', 'Conocimiento', 'Promedio', 'Firma empresa', 'Firma estudiante'],
     pl.map(m=>[exeE(m.mes), exeV(m.sitio), exeF(m.inicio), exeF(m.fin), exeV(m.ser), exeV(m.desempeno), exeV(m.producto), exeV(m.conocimiento), '<b>' + exeV(m.promedio) + '</b>', m.firma_empresa ? '✔' : '—', m.firma_estudiante ? '✔' : '—'])) : '')));
+  h.push(exeSec('🧾 Visitas de supervisión y evaluación del jefe inmediato', exeEval(D.evaluacion_visitas)));
   if(ca.no_disponible) h.push(exeSec('📑 Contrato de aprendizaje', exeNo(ca)));
   else if(ca.inscripcion || (ca.procesos || []).length)
     h.push(exeSec('📑 Contrato de aprendizaje', (ca.inscripcion ? exeKV([['Estado de la inscripción', ca.inscripcion.estado], ['Pagos verificados', ca.inscripcion.pagos_verificados], ['Hoja de vida completa', ca.inscripcion.hv_completa],
@@ -148,9 +167,11 @@ function exeCuerpo(D){
           exeE(x.estado) + '<br><span class="aud-ref">' + exeF(x.desde) + '</span>', x.contrato ? exeE(x.contrato.estado) + (x.contrato.previo ? ' (contrato previo)' : '') + '<br><span class="aud-ref">' + exeF(x.contrato.subido_en) + '</span>' : '—',
           x.prod_ini || x.prod_fin ? exeF(x.prod_ini) + ' a ' + exeF(x.prod_fin) : '—', exeV(x.contacto) + '<br><span class="aud-ref">' + exeV(x.telefono) + '</span>'])) +
       (ca.hoja_de_vida && Object.keys(ca.hoja_de_vida).length ? '<h4 style="margin:10px 0 4px;">Hoja de vida registrada</h4>' + exeObj(ca.hoja_de_vida) : '')));
+  if(D.preinscripcion && Object.keys(D.preinscripcion).length) h.push(exeSec('📝 Datos de preinscripción', exeObj(D.preinscripcion)));
   const so = D.solicitudes;
   h.push(exeSec('📂 Solicitudes de práctica y documentos entregados', exeNo(so) + (Array.isArray(so) ? (so.length ? so.map(x=>'<div class="note-box" style="margin:6px 0;"><b>' + exeE(x.modalidad) + '</b> · ' + exeE(x.estado) +
       ' <span class="aud-ref">creada ' + exeF(x.creada) + (x.resuelta ? ' · resuelta ' + exeF(x.resuelta) + ' por ' + exeE(x.resuelta_por || '—') : '') + '</span>' + (x.observacion ? '<br>' + exeE(x.observacion) : '') +
+      (x.datos && Object.keys(x.datos).length ? '<details style="margin:6px 0;"><summary style="cursor:pointer;font-weight:700;">Datos del formulario de la solicitud</summary>' + exeObj(x.datos) + '</details>' : '') +
       exeTabla(['Documento requerido', 'Archivo', 'Estado', 'Subido'], (x.documentos || []).map(dc=>[exeE(dc.requisito), exeE(dc.archivo), exeE(dc.estado) + (dc.observacion ? '<br><span class="aud-ref">' + exeE(dc.observacion) + '</span>' : ''), exeF(dc.subido)])) + '</div>').join('') : '<p class="helptext">Sin solicitudes.</p>') : '')));
   const ina = D.inasistencias, su = D.suspensiones, cb = D.cambios || {}, an = D.practicas_anteriores;
   h.push(exeSec('🩺 Inasistencias y suspensiones', exeNo(ina) + (Array.isArray(ina) ? '<h4 style="margin:4px 0;">Inasistencias</h4>' + exeTabla(['Desde', 'Hasta', 'Tipo', 'Estado', 'Reportó', 'Motivo'], ina.map(i=>[exeF(i.desde), exeF(i.hasta), exeE(i.tipo), exeE(i.estado), exeE(i.reportado_por), exeV(i.motivo)])) : '') +
