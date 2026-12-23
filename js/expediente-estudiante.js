@@ -26,7 +26,7 @@ const exeCss = '.exe-head{display:flex;gap:16px;align-items:center;flex-wrap:wra
   '.exe-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border-top:1px solid #DFD9C9;border-left:1px solid #DFD9C9;margin:4px 0;}' +
   '.exe-kv>div{min-width:0;overflow-wrap:anywhere;border-right:1px solid #DFD9C9;border-bottom:1px solid #DFD9C9;}' +
   '.exe-kv small{display:block;background:#F2F7F7;color:#0A5A62;padding:4px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.exe-kv .v{padding:6px 10px;min-height:30px;font-size:13px;}' +
-  '.exe-body h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#0A5A62;border-bottom:2px solid #E8792D;padding-bottom:3px;display:inline-block;}' +
+  '.exe-body h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#0A5A62;border-bottom:2px solid #E8792D;padding-bottom:3px;display:block;width:fit-content;}' +
   '.exe-body .cupos-table{min-width:0;}.exe-body .cupos-table th,.exe-body .cupos-table td{border:1px solid #DFD9C9;}.exe-body .cupos-table thead th{border-color:#0B3D3D;}' +
   '.exe-chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid;white-space:nowrap;}.exe-chip.ok{background:#d9f2e3;color:#14633a;border-color:#a8dcbc;}.exe-chip.pend{background:#FDF0E4;color:#C9611D;border-color:#f3cfa9;}' +
   '.exe-n{display:inline-block;min-width:38px;text-align:center;padding:1px 8px;border-radius:6px;font-weight:700;}.exe-n.g{background:#d9f2e3;color:#14633a;}.exe-n.a{background:#FDF0E4;color:#C9611D;}.exe-n.r{background:#fde0e0;color:#9b1c1c;}' +
@@ -124,19 +124,39 @@ function exeCabecera(D){
     exeBadge(emp ? '🏢 ' + emp : '') + exeBadge(p.semestre ? 'Semestre ' + p.semestre : '') + exeBadge(p.cuenta_inhabilitada ? 'Cuenta inhabilitada' : '', 'bad') + '</div></div>' +
     '<div class="exe-contact">' + (p.telefono ? '📞 ' + exeE(p.telefono) + '<br>' : '') + (p.correo ? '✉ ' + exeE(p.correo) + '<br>' : '') + (p.direccion ? '📍 ' + exeE(p.direccion) : '') + '</div></div>';
 }
+function exeVisitasFilas(D){
+  const filas = [], nom = (t, ev)=>{
+    const r = ev && !ev.no_disponible ? (ev.revision || {}) : {}, sv = ev && !ev.no_disponible ? (ev.supervision || {}) : {};
+    const f1 = exeTieneDatos(r), f2 = exeTieneDatos(sv);
+    filas.push({ pr: t, v: 'Visita 1 · Revisión de funciones', ok: f1, fecha: r.fecha, sup: r.supervisor, mod: r.modalidad_visita, sitio: r.sitio, fi: [r.firma_jefe, r.firma_estudiante, r.firma_supervisor].filter(Boolean).length });
+    filas.push({ pr: t, v: 'Visita 2 · Supervisión', ok: f2, fecha: sv.fecha, sup: sv.supervisor, mod: sv.modalidad_visita, sitio: sv.sitio, fi: [(sv.jefe || {}).firma, (sv.estudiante || {}).firma, (sv.obs_supervisor || {}).firma].filter(Boolean).length });
+  };
+  (Array.isArray(D.practicas_anteriores) ? D.practicas_anteriores : []).slice().sort((a, b)=>a.numero - b.numero).forEach(x=>nom('Práctica ' + x.numero + ' (archivada) · ' + (x.modalidad || ''), x.evaluacion));
+  nom('Práctica actual · ' + ((D.persona || {}).modalidad || 'sin modalidad'), D.evaluacion_visitas);
+  return filas;
+}
+function exeVisitasResumen(D){
+  const filas = exeVisitasFilas(D), ok = filas.filter(x=>x.ok).length;
+  return '<p class="helptext" style="margin:0 0 6px;">Cada práctica tiene 2 visitas: la <b>Visita 1</b> (revisión de funciones) y la <b>Visita 2</b> (supervisión con la evaluación del jefe inmediato). Aquí van todas, también las de prácticas anteriores: <b>' + ok + ' de ' + filas.length + '</b> realizadas.</p>' +
+    exeTabla(['Práctica', 'Visita', 'Estado', 'Fecha', 'Supervisor', 'Modalidad', 'Firmas'], filas.map(x=>[exeE(x.pr), exeE(x.v), x.ok ? '<span class="exe-chip ok">✔ Hecha</span>' : '<span class="exe-chip pend">Pendiente</span>', x.fecha ? exeF(x.fecha) : '—', exeV(x.sup), exeV(x.mod), x.ok ? x.fi + ' de 3' : '—']));
+}
 function exeFirmasCuenta(D){
-  const pl = Array.isArray(D.planilla) ? D.planilla : [], ev = D.evaluacion_visitas, ok = ev && !ev.no_disponible, r = ok && ev.revision || {}, sv = ok && ev.supervision || {};
-  const fp = pl.filter(m=>m.firma_empresa).length + pl.filter(m=>m.firma_estudiante).length, tp = pl.length * 2;
-  const fv = ok ? [r.firma_jefe, r.firma_estudiante, r.firma_supervisor, (sv.jefe || {}).firma, (sv.estudiante || {}).firma, (sv.obs_supervisor || {}).firma].filter(Boolean).length : 0;
-  return { fp: fp, tp: tp, fv: fv, tv: ok ? 6 : 0 };
+  const prs = [{ planilla: D.planilla, ev: D.evaluacion_visitas }].concat((Array.isArray(D.practicas_anteriores) ? D.practicas_anteriores : []).map(x=>({ planilla: x.planilla, ev: x.evaluacion })));
+  let fp = 0, tp = 0, fv = 0, tv = 0;
+  prs.forEach(q=>{
+    const pl = Array.isArray(q.planilla) ? q.planilla : [], ev = q.ev, ok = ev && !ev.no_disponible, r = ok && ev.revision || {}, sv = ok && ev.supervision || {};
+    fp += pl.filter(m=>m.firma_empresa).length + pl.filter(m=>m.firma_estudiante).length; tp += pl.length * 2;
+    if(ok){ fv += [r.firma_jefe, r.firma_estudiante, r.firma_supervisor, (sv.jefe || {}).firma, (sv.estudiante || {}).firma, (sv.obs_supervisor || {}).firma].filter(Boolean).length; tv += 6; }
+  });
+  return { fp: fp, tp: tp, fv: fv, tv: tv };
 }
 function exeKpis(D){
   const pl = Array.isArray(D.planilla) ? D.planilla : [], num = pl.map(m=>Number(m.promedio)).filter(n=>isFinite(n) && n > 0), prom = num.length ? (num.reduce((a, b)=>a + b, 0) / num.length).toFixed(2) : '—';
-  const nd = Array.isArray(D.solicitudes) ? D.solicitudes.reduce((a, x)=>a + (x.documentos || []).length, 0) : '—', vis = ((D.practica || {}).visitas_fechas || []).length;
-  const fc = exeFirmasCuenta(D), ev = D.evaluacion_visitas, forms = ev && !ev.no_disponible ? (exeTieneDatos(ev.revision) ? 1 : 0) + (exeTieneDatos(ev.supervision) ? 1 : 0) : 0;
+  const nd = Array.isArray(D.solicitudes) ? D.solicitudes.reduce((a, x)=>a + (x.documentos || []).length, 0) : '—';
+  const fc = exeFirmasCuenta(D), vf = exeVisitasFilas(D), forms = vf.filter(x=>x.ok).length;
   const k = (v, t, sub)=>'<div class="exe-kpi"><b>' + exeE(v) + '</b><span>' + exeE(t) + '</span>' + (sub ? '<em>' + exeE(sub) + '</em>' : '') + '</div>';
   return '<div class="exe-kpis">' + k(prom, 'Promedio planilla', num.length + ' de ' + pl.length + ' meses con nota') + k((fc.fp + fc.fv) + ' / ' + (fc.tp + fc.tv), 'Firmas registradas', 'planilla ' + fc.fp + '/' + fc.tp + ' · visitas ' + fc.fv + '/' + fc.tv) +
-    k(forms + ' / 2', 'Formatos de visita', 'revisión de funciones y supervisión') + k(vis, 'Visitas programadas') + k(Array.isArray(D.inasistencias) ? D.inasistencias.length : '—', 'Inasistencias') + k(nd, 'Documentos entregados') + k((D.linea_tiempo || []).length, 'Eventos') + '</div>';
+    k(forms + ' / ' + vf.length, 'Visitas realizadas', 'todas las prácticas') + k(Array.isArray(D.inasistencias) ? D.inasistencias.length : '—', 'Inasistencias') + k(nd, 'Documentos entregados') + k((D.linea_tiempo || []).length, 'Eventos') + '</div>';
 }
 function exeTieneDatos(o){ if(o === null || o === undefined || o === '' || o === false) return false; if(typeof o !== 'object') return true; return Object.keys(o).some(k=>exeTieneDatos(o[k])); }
 function exeTexto(t, v){ return v ? '<div class="exe-txt"><small>' + exeE(t) + '</small><div>' + exeE(v) + '</div></div>' : ''; }
@@ -148,10 +168,10 @@ function exeEval(ev){
   const r = ev.revision || {}, sv = ev.supervision || {}, es = sv.estudiante || {}, je = sv.jefe || {}, os = sv.obs_supervisor || {};
   if(!exeTieneDatos(ev)) return '<p class="helptext">Aún no hay datos registrados en las visitas de supervisión ni en la revisión de funciones.</p>';
   let h = '';
-  if(exeTieneDatos(r)) h += '<h4>Revisión de funciones</h4>' + exeKV([['Fecha', r.fecha ? exeF(r.fecha) : ''], ['Modalidad de la visita', r.modalidad_visita], ['Sitio', r.sitio], ['Área', r.area], ['Jefe inmediato', r.jefe_inmediato], ['Supervisor', r.supervisor], ['Tutor', r.tutor],
+  if(exeTieneDatos(r)) h += '<h4>Visita 1 · Revisión de funciones</h4>' + exeKV([['Fecha', r.fecha ? exeF(r.fecha) : ''], ['Modalidad de la visita', r.modalidad_visita], ['Sitio', r.sitio], ['Área', r.area], ['Jefe inmediato', r.jefe_inmediato], ['Supervisor', r.supervisor], ['Tutor', r.tutor],
     ['Firma del jefe', exeChip(r.firma_jefe, 'Firmada', 'Pendiente'), true], ['Firma del estudiante', exeChip(r.firma_estudiante, 'Firmada', 'Pendiente'), true], ['Firma del supervisor', exeChip(r.firma_supervisor, 'Firmada', 'Pendiente'), true]]) +
     '<div class="exe-txts">' + exeTexto('Funciones asignadas', r.funciones_asignadas) + exeTexto('Aceptación de funciones', r.aceptacion_funciones) + exeTexto('Observaciones de mejora', r.observaciones_mejora) + exeTexto('Compromisos', r.compromisos) + '</div>';
-  if(exeTieneDatos(sv)) h += '<h4>Visita de supervisión · evaluación del jefe inmediato y observaciones</h4>' + exeKV([['Fecha', sv.fecha ? exeF(sv.fecha) : ''], ['Modalidad de la visita', sv.modalidad_visita], ['Sitio', sv.sitio], ['Área', sv.area], ['Jefe inmediato', sv.jefe_inmediato], ['Supervisor', sv.supervisor]]) +
+  if(exeTieneDatos(sv)) h += '<h4>Visita 2 · Supervisión y evaluación del jefe inmediato</h4>' + exeKV([['Fecha', sv.fecha ? exeF(sv.fecha) : ''], ['Modalidad de la visita', sv.modalidad_visita], ['Sitio', sv.sitio], ['Área', sv.area], ['Jefe inmediato', sv.jefe_inmediato], ['Supervisor', sv.supervisor]]) +
     '<div class="exe-trio">' + exePanel('o', 'Jefe inmediato', je.firma, [exeTexto('Pregunta 1', je.p1), exeTexto('Pregunta 2', je.p2), exeTexto('Comentarios', je.comentarios)]) +
     exePanel('', 'Estudiante', es.firma, [exeTexto('Pregunta 1', es.p1), exeTexto('Pregunta 2', es.p2), exeTexto('Comentarios', es.comentarios)]) +
     exePanel('d', 'Supervisor', os.firma, [exeTexto('Comentarios', os.comentarios)]) + '</div>';
@@ -181,15 +201,16 @@ function exeCuerpo(D){
       (l ? '<h4>Lugar de prácticas (' + exeE(l.estado) + ')</h4>' + exeKV([['Lugar', l.nombre], ['Dirección', l.direccion], ['Ciudad', l.ciudad], ['Contacto', l.contacto], ['Teléfono', l.telefono], ['Correo', l.correo]]) : '') +
       (j ? '<h4>Jefe inmediato</h4>' + exeKV([['Nombre', j.nombre], ['Cargo', j.cargo], ['Teléfono', j.telefono], ['Correo', j.correo]]) : '') +
       ((pr.empresas_planilla || []).length ? '<h4>Empresas con acceso a su planilla</h4>' + exeTabla(['Empresa', 'Correo'], pr.empresas_planilla.map(e=>[exeE(e.nombre), exeE(e.correo)])) : '') +
-      ((pr.visitas_asignadas || []).length || (pr.visitas_fechas || []).length ? '<h4>Supervisor y visitas</h4>' +
+      ((pr.visitas_asignadas || []).length || (pr.visitas_fechas || []).length ? '<h4>Supervisor y fechas programadas de visita (práctica actual)</h4>' +
         exeTabla(['Supervisor', 'Correo', 'Estado', 'Asignada'], (pr.visitas_asignadas || []).map(v=>[exeV(v.supervisor), exeV(v.correo), exeE(v.estado), exeF(v.asignada)])) +
         exeTabla(['Visita', 'Fecha', 'Hora'], (pr.visitas_fechas || []).map(v=>[exeE(v.visita), exeF(v.fecha), exeV(v.hora)])) : '');
     if(!a && !l && !j) lug += '<p class="helptext">Aún no tiene empresa o lugar de prácticas registrado.</p>';
   }
   h.push(exeSec('🏢 Empresa, lugar y supervisión', lug));
   const pl = Array.isArray(D.planilla) ? D.planilla : [];
-  h.push(exeSec('📋 Planilla mes a mes', exeNo(D.planilla) + (Array.isArray(D.planilla) && !pl.some(m=>m.sitio || m.inicio || m.fin || m.ser != null || m.desempeno != null || m.producto != null || m.conocimiento != null || m.observaciones) ? '<p class="helptext">La planilla mensual aún no tiene sitio, fechas ni notas diligenciados' + (pl.some(m=>m.firma_estudiante) ? ' (solo hay firmas del estudiante)' : '') + '. En RAP y RLP la evaluación del jefe inmediato se registra en las visitas: mírala en «Visitas de supervisión y evaluación».</p>' : '') + (Array.isArray(D.planilla) ? exePlanTabla(pl) : '')));
-  h.push(exeSec('🧾 Visitas de supervisión y evaluación del jefe inmediato', exeEval(D.evaluacion_visitas)));
+  h.push(exeSec('📋 Planilla mes a mes', exeNo(D.planilla) + (Array.isArray(D.planilla) && !pl.some(m=>m.sitio || m.inicio || m.fin || m.ser != null || m.desempeno != null || m.producto != null || m.conocimiento != null || m.observaciones) ? '<p class="helptext">La planilla mensual aún no tiene sitio, fechas ni notas diligenciados' + (pl.some(m=>m.firma_estudiante) ? ' (solo hay firmas del estudiante)' : '') + '. En RAP y RLP la evaluación del jefe inmediato se registra en las visitas: mírala en «Visitas de la práctica actual».</p>' : '') + (Array.isArray(D.planilla) ? exePlanTabla(pl) : '')));
+  h.push(exeSec('🧾 Resumen de visitas (todas las prácticas)', exeVisitasResumen(D)));
+  h.push(exeSec('🧾 Visitas de la práctica actual · evaluación del jefe inmediato', exeEval(D.evaluacion_visitas)));
   if(ca.no_disponible) h.push(exeSec('📑 Contrato de aprendizaje', exeNo(ca)));
   else if(ca.inscripcion || (ca.procesos || []).length)
     h.push(exeSec('📑 Contrato de aprendizaje', (ca.inscripcion ? exeKV([['Estado de la inscripción', ca.inscripcion.estado], ['Pagos verificados', ca.inscripcion.pagos_verificados], ['Hoja de vida completa', ca.inscripcion.hv_completa],
@@ -234,9 +255,14 @@ function exePintarFicha(d1, h1){
 }
 function exeImprimir(){
   if(!exeDatos) return;
-  const css = 'body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:18px;} h1{font-size:18px;margin:0 0 2px;} .sub{color:#555;margin:0 0 10px;} .section-bar{background:#2f6f73;color:#fff;padding:4px 8px;font-weight:bold;margin:12px 0 6px;font-size:12px;} ' +
-    'table{border-collapse:collapse;width:100%;margin:4px 0;} th,td{border:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top;} th{background:#0B3D3D;color:#fff;font-size:10px;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact;} .cupos-table{min-width:0;} .aud-ref{color:#555;font-size:10px;} h4{margin:8px 0 3px;font-size:12px;} .note-box{border:1px solid #ccc;padding:6px;margin:6px 0;} ' +
-    'tr{page-break-inside:avoid;} .exe-sec{page-break-inside:auto;} .cupos-wrap{overflow:visible;} .helptext{color:#555;} .exe-grid{gap:8px;} .exe-sec>summary{background:#eef5f5 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;} ' + exeCss;
+  const css = exeCss.replace(/@media\(max-width:760px\)\{.*\}$/, '') + '@page{size:A4;margin:10mm;} *{box-sizing:border-box;} body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#111;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;} .sub{color:#555;margin:0 0 8px;font-size:10px;} ' +
+    'table{border-collapse:collapse;width:100%;margin:4px 0;table-layout:auto;} th,td{border:1px solid #bbb;padding:3px 4px;text-align:left;vertical-align:top;word-break:normal;overflow-wrap:break-word;font-size:9px;} ' +
+    'th{background:#0B3D3D;color:#fff;font-size:7.5px;letter-spacing:0;text-transform:uppercase;} thead{display:table-header-group;} tr,td,th{break-inside:avoid;page-break-inside:avoid;} .cupos-wrap{overflow:visible;} .helptext{color:#555;} .aud-ref{color:#555;font-size:9px;} ' +
+    '.exe-grid{gap:8px;display:block;} .exe-sec,.exe-sec.half{display:block;margin:0 0 8px;} .exe-sec{break-inside:auto;} .exe-sec>summary{list-style:none;break-after:avoid;page-break-after:avoid;} .exe-sec>summary::-webkit-details-marker{display:none;} .exe-body{padding:8px 10px;} ' +
+    '.exe-head,.exe-kpis,.exe-kpi,.exe-kv,.exe-kv>div,.exe-trio,.exe-pan,.exe-txt,.exe-prev>b,.exe-tl li,.exe-chip,.exe-contact{break-inside:avoid;page-break-inside:avoid;} .exe-body h4{display:block;width:fit-content;break-after:avoid;page-break-after:avoid;} ' +
+    '.exe-kv{grid-template-columns:repeat(4,1fr);} .exe-trio{grid-template-columns:repeat(3,1fr);} .exe-txts{grid-template-columns:repeat(2,1fr);} .exe-kpis{grid-template-columns:repeat(6,1fr);} .exe-kpi b{font-size:17px;} .exe-kpi span{font-size:8.5px;} .exe-kpi em{font-size:8px;} ' +
+    '.exe-chip{white-space:nowrap;padding:0 5px;font-size:8px;} .exe-n{min-width:0;padding:0 5px;} .exe-av{width:52px;height:52px;font-size:20px;} .exe-head{padding:12px 14px;} .exe-head h2{font-size:17px;} .exe-contact{font-size:10px;} ' +
+    '.exe-prev{border:0;border-top:3px solid #A8935A;border-radius:0;padding:6px 0;background:#fff;} .exe-tl{margin:2px 0 0 4px;} .exe-tl li{padding:0 0 3px 12px;} .exe-tl{border-left:0;padding-left:0;} .exe-tl li{border-bottom:1px dotted #DFD9C9;padding-left:0;} .exe-tl li:before{display:none;} .exe-tl li div{display:inline;} .exe-tl .f{margin-right:8px;} .exe-tl .t{margin-right:8px;}';
   const p = exeDatos.persona || {};
   const html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Hoja de vida 360° · ' + exeE(p.documento) + '</title><style>' + css + '</style></head><body>' +
     '<p class="sub">Hoja de vida 360° del estudiante · Generada el ' + exeF(exeDatos.generado) + ' · Documento confidencial: contiene datos personales.</p>' + exeCabecera(exeDatos) + exeKpis(exeDatos) + exeCuerpo(exeDatos) + '</body></html>';
