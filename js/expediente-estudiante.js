@@ -7,6 +7,22 @@
    Todo texto se muestra escapado; nunca se traen archivos, claves ni imágenes de firmas. Prefijo exe* para no chocar con otros archivos. */
 let exeDoc = '', exeDatos = null, exeBusc = [];
 const exeE = s=>String(s == null ? '' : s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const exeCss = '.exe-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,#2f6f73,#4a9096);color:#fff;border-radius:14px;padding:18px 20px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+  '.exe-av{width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.65);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;flex:none;}' +
+  '.exe-head h2{margin:0;font-size:22px;color:#fff;}.exe-sub{opacity:.92;font-size:13px;margin-top:2px;}.exe-badges{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;}' +
+  '.exe-b{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.5);}' +
+  '.exe-b.ok{background:#d9f2e3;color:#14633a;border-color:#a8dcbc;}.exe-b.warn{background:#fff1cf;color:#8a5a00;border-color:#ecd28d;}.exe-b.bad{background:#fde0e0;color:#9b1c1c;border-color:#f1b0b0;}' +
+  '.exe-contact{margin-left:auto;font-size:13px;text-align:right;line-height:1.6;overflow-wrap:anywhere;}' +
+  '.exe-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0;}' +
+  '.exe-kpi{background:#fff;border:1px solid #e3e8ea;border-radius:12px;padding:10px 12px;text-align:center;}.exe-kpi b{display:block;font-size:22px;color:#2f6f73;}.exe-kpi span{font-size:11px;color:#667;text-transform:uppercase;letter-spacing:.3px;}' +
+  '.exe-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}' +
+  '.exe-sec{background:#fff;border:1px solid #e3e8ea;border-radius:12px;overflow:hidden;grid-column:1/-1;}.exe-sec.half{grid-column:auto;}' +
+  '.exe-sec>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:#f2f7f7;color:#2f6f73;}.exe-body{padding:12px 14px;}' +
+  '.exe-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;}.exe-kv>div{min-width:0;overflow-wrap:anywhere;}.exe-kv small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:#778;}' +
+  '.exe-tl{list-style:none;margin:6px 0 0 6px;padding:0 0 0 14px;border-left:2px solid #cfe0e1;}.exe-tl li{position:relative;padding:0 0 10px 14px;}.exe-tl li:before{content:"";position:absolute;left:-22px;top:4px;width:10px;height:10px;border-radius:50%;background:#2f6f73;}' +
+  '.exe-tl .f{font-size:11px;color:#667;}.exe-tl .t{font-weight:700;}' +
+  '@media(max-width:760px){.exe-grid{grid-template-columns:1fr;}.exe-sec.half{grid-column:1/-1;}.exe-contact{margin-left:0;text-align:left;}}';
+function exeEstilos(){ if(document.getElementById('exeCssTag')) return; const st = document.createElement('style'); st.id = 'exeCssTag'; st.textContent = exeCss; document.head.appendChild(st); }
 const exeVolver = '<button class="linkbtn" onclick="showScreen(\'screen-admin-hub\')">← Volver al panel</button>';
 function exeF(v){
   if(!v) return '—'; const t = String(v), m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(t);
@@ -24,7 +40,7 @@ async function abrirExpediente(){
   exePintarBusqueda();
 }
 function exePintarBusqueda(msg){
-  const el = document.getElementById('screen-admin-expediente'); if(!el) return;
+  exeEstilos(); const el = document.getElementById('screen-admin-expediente'); if(!el) return;
   el.innerHTML = exeVolver + '<h2 style="margin:8px 0 4px;">🗂 Hoja de vida 360° del estudiante</h2>' +
     '<p class="helptext" style="margin:0 0 10px;">Todo el expediente de un estudiante en una sola pantalla: datos, empresa, planilla, procesos, documentos y un reporte por fechas. Son datos personales: solo los ve el personal con permiso y cada consulta queda registrada.</p>' +
     '<div class="card"><div class="field"><label>Buscar estudiante (documento, nombre o correo)</label><div style="display:flex;gap:8px;flex-wrap:wrap;">' +
@@ -55,8 +71,7 @@ async function exeCargar(){
   exeDatos = data; exePintarFicha(d1, h1);
 }
 function exeKV(pares){
-  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 18px;">' +
-    pares.map(p=>'<div style="min-width:0;overflow-wrap:anywhere;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);">' + exeE(p[0]) + '</div><div>' + (p[2] ? p[1] : exeV(p[1])) + '</div></div>').join('') + '</div>';
+  return '<div class="exe-kv">' + pares.map(p=>'<div><small>' + exeE(p[0]) + '</small>' + (p[2] ? p[1] : exeV(p[1])) + '</div>').join('') + '</div>';
 }
 function exeTabla(cab, filas){
   if(!filas.length) return '<p class="helptext">Sin registros.</p>';
@@ -71,13 +86,32 @@ function exeObj(o, nivel){      // muestra un JSON de datos (p. ej. la hoja de v
   const ks = Object.keys(o).filter(k=>!/firma|password|clave|token/i.test(k)); if(!ks.length) return '<span style="color:var(--muted)">—</span>';
   return '<div style="display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:2px 12px;">' + ks.slice(0, 60).map(k=>'<div style="color:var(--muted);">' + exeE(k.replace(/_/g, ' ')) + '</div><div style="min-width:0;overflow-wrap:anywhere;">' + exeObj(o[k], nivel + 1) + '</div>').join('') + '</div>';
 }
-function exeSec(titulo, cuerpo){ return '<div class="card exe-sec" style="margin-top:10px;"><div class="section-bar teal">' + exeE(titulo) + '</div>' + cuerpo + '</div>'; }
+function exeSec(titulo, cuerpo, half){ return '<details class="exe-sec' + (half ? ' half' : '') + '" open><summary>' + exeE(titulo) + '</summary><div class="exe-body">' + cuerpo + '</div></details>'; }
+function exeBadge(txt, tipo){ return txt ? '<span class="exe-b ' + (tipo || '') + '">' + exeE(txt) + '</span>' : ''; }
+function exeCabecera(D){
+  const p = D.persona || {}, ca = D.contrato_aprendizaje || {}, pr = D.practica || {}, ini = String(p.nombre || '?').trim().split(/\s+/).slice(0, 2).map(w=>w.charAt(0).toUpperCase()).join('');
+  const est = String(p.estado_practica || ''), insc = ca.inscripcion && ca.inscripcion.estado;
+  const tipoEst = /final|aprob|activa|curso/i.test(est) ? 'ok' : /suspend|cancel|retir|inhab/i.test(est) ? 'bad' : 'warn';
+  const emp = pr.asignacion && pr.asignacion.empresa || pr.lugar && pr.lugar.nombre || ((ca.procesos || []).find(x=>/contratado/i.test(x.estado)) || {}).empresa || '';
+  return '<div class="exe-head"><div class="exe-av">' + exeE(ini) + '</div><div style="min-width:0;"><h2>' + exeE(p.nombre) + '</h2>' +
+    '<div class="exe-sub">' + exeE([(p.tipo_documento || 'Doc.') + ' ' + p.documento, p.programa, p.modalidad, p.sede].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="exe-badges">' + exeBadge(est ? 'Práctica: ' + est : '', tipoEst) + exeBadge(insc ? 'Contrato de aprendizaje: ' + insc : '', /contratado/i.test(insc || '') ? 'ok' : 'warn') +
+    exeBadge(emp ? '🏢 ' + emp : '') + exeBadge(p.semestre ? 'Semestre ' + p.semestre : '') + exeBadge(p.cuenta_inhabilitada ? 'Cuenta inhabilitada' : '', 'bad') + '</div></div>' +
+    '<div class="exe-contact">' + (p.telefono ? '📞 ' + exeE(p.telefono) + '<br>' : '') + (p.correo ? '✉ ' + exeE(p.correo) + '<br>' : '') + (p.direccion ? '📍 ' + exeE(p.direccion) : '') + '</div></div>';
+}
+function exeKpis(D){
+  const pl = Array.isArray(D.planilla) ? D.planilla : [], num = pl.map(m=>Number(m.promedio)).filter(n=>isFinite(n) && n > 0), prom = num.length ? (num.reduce((a, b)=>a + b, 0) / num.length).toFixed(2) : '—';
+  const nd = Array.isArray(D.solicitudes) ? D.solicitudes.reduce((a, x)=>a + (x.documentos || []).length, 0) : '—', vis = ((D.practica || {}).visitas_fechas || []).length;
+  const k = (v, t)=>'<div class="exe-kpi"><b>' + exeE(v) + '</b><span>' + exeE(t) + '</span></div>';
+  return '<div class="exe-kpis">' + k(prom, 'Promedio planilla') + k(num.length + '/' + pl.length, 'Meses calificados') + k(pl.filter(m=>m.firma_empresa).length + '/' + pl.length, 'Firmas empresa') +
+    k(Array.isArray(D.inasistencias) ? D.inasistencias.length : '—', 'Inasistencias') + k(vis, 'Visitas') + k(nd, 'Documentos') + k((D.linea_tiempo || []).length, 'Eventos') + '</div>';
+}
 function exeCuerpo(D){
   const p = D.persona || {}, pr = D.practica || {}, ca = D.contrato_aprendizaje || {}, h = [];
   h.push(exeSec('👤 Datos personales y de contacto', exeKV([['Nombre', p.nombre], ['Documento', (p.tipo_documento ? p.tipo_documento + ' ' : '') + p.documento], ['Correo', p.correo], ['Teléfono', p.telefono],
-    ['Dirección', p.direccion], ['Fecha de nacimiento', p.fecha_nacimiento ? exeF(p.fecha_nacimiento) : ''], ['EPS', p.eps], ['Contacto de emergencia', p.contacto_emergencia], ['Teléfono de emergencia', p.telefono_emergencia]])));
+    ['Dirección', p.direccion], ['Fecha de nacimiento', p.fecha_nacimiento ? exeF(p.fecha_nacimiento) : ''], ['EPS', p.eps], ['Contacto de emergencia', p.contacto_emergencia], ['Teléfono de emergencia', p.telefono_emergencia]]), true));
   h.push(exeSec('🎓 Programa y práctica', exeKV([['Programa', p.programa], ['Modalidad', p.modalidad], ['Sede', p.sede], ['Semestre', p.semestre], ['Periodo', p.periodo], ['Jornada', p.jornada],
-    ['Rotación', p.rotacion], ['Estado de la práctica', p.estado_practica], ['Motivo', p.estado_practica_motivo], ['Último ingreso', p.ultimo_acceso ? exeF(p.ultimo_acceso) : ''], ['Cuenta inhabilitada', p.cuenta_inhabilitada]])));
+    ['Rotación', p.rotacion], ['Estado de la práctica', p.estado_practica], ['Motivo', p.estado_practica_motivo], ['Último ingreso', p.ultimo_acceso ? exeF(p.ultimo_acceso) : ''], ['Cuenta inhabilitada', p.cuenta_inhabilitada]]), true));
   let lug = exeNo(pr);
   if(!pr.no_disponible){
     const a = pr.asignacion, l = pr.lugar, j = pr.jefe;
@@ -118,14 +152,14 @@ function exeCuerpo(D){
   else h.push(exeSec('📝 Observaciones de seguimiento', exeNo(ob) + (Array.isArray(ob) ? exeTabla(['Fecha', 'Tipo', 'Estado', 'Observación', 'Autor'], ob.map(i=>[exeF(i.fecha), exeE(i.tipo), exeE(i.estado), exeE(i.texto), exeV(i.autor)])) : '')));
   const tl = D.linea_tiempo || [];
   h.push(exeSec('🕑 Reporte por fechas · línea de tiempo' + (D.desde || D.hasta ? ' (' + (D.desde ? exeF(D.desde) : '…') + ' a ' + (D.hasta ? exeF(D.hasta) : '…') + ')' : ''),
-    exeTabla(['Fecha', 'Qué', 'Detalle'], tl.map(e=>[exeF(e.fecha), exeE(e.tipo), exeE(e.detalle)]))));
-  return h.join('');
+    tl.length ? '<ul class="exe-tl">' + tl.map(e=>'<li><div class="f">' + exeF(e.fecha) + '</div><div class="t">' + exeE(e.tipo) + '</div><div>' + exeE(e.detalle) + '</div></li>').join('') + '</ul>' : '<p class="helptext">Sin eventos en este rango.</p>'));
+  return '<div class="exe-grid">' + h.join('') + '</div>';
 }
 function exePintarFicha(d1, h1){
-  const el = document.getElementById('screen-admin-expediente'); if(!el || !exeDatos) return;
+  exeEstilos(); const el = document.getElementById('screen-admin-expediente'); if(!el || !exeDatos) return;
   const p = exeDatos.persona || {};
   el.innerHTML = '<div class="no-print">' + exeVolver + ' <button class="linkbtn" onclick="exePintarBusqueda()">🔎 Buscar otro estudiante</button></div>' +
-    '<h2 style="margin:8px 0 2px;">🗂 ' + exeE(p.nombre) + '</h2><p class="helptext" style="margin:0 0 8px;">Documento ' + exeE(p.documento) + ' · generado el ' + exeF(exeDatos.generado) + '</p>' +
+    '<p class="helptext" style="margin:4px 0 8px;">Hoja de vida 360° · generada el ' + exeF(exeDatos.generado) + '</p>' + exeCabecera(exeDatos) + exeKpis(exeDatos) +
     '<div class="card no-print"><div class="actions-row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;align-items:flex-end;">' +
     '<div class="field" style="margin:0;"><label>Reporte desde</label><input type="date" id="exeDesde" value="' + exeE(d1 || '') + '"></div>' +
     '<div class="field" style="margin:0;"><label>Hasta</label><input type="date" id="exeHasta" value="' + exeE(h1 || '') + '"></div>' +
@@ -137,10 +171,10 @@ function exeImprimir(){
   if(!exeDatos) return;
   const css = 'body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:18px;} h1{font-size:18px;margin:0 0 2px;} .sub{color:#555;margin:0 0 10px;} .section-bar{background:#2f6f73;color:#fff;padding:4px 8px;font-weight:bold;margin:12px 0 6px;font-size:12px;} ' +
     'table{border-collapse:collapse;width:100%;margin:4px 0;} th,td{border:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top;} th{background:#eee;} .aud-ref{color:#555;font-size:10px;} h4{margin:8px 0 3px;font-size:12px;} .note-box{border:1px solid #ccc;padding:6px;margin:6px 0;} ' +
-    '.exe-sec{page-break-inside:auto;} tr{page-break-inside:avoid;} .cupos-wrap{overflow:visible;} .helptext{color:#555;}';
+    'tr{page-break-inside:avoid;} .exe-sec{page-break-inside:auto;} .cupos-wrap{overflow:visible;} .helptext{color:#555;} .exe-grid{gap:8px;} .exe-sec>summary{background:#eef5f5 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;} ' + exeCss;
   const p = exeDatos.persona || {};
   const html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Hoja de vida 360° · ' + exeE(p.documento) + '</title><style>' + css + '</style></head><body>' +
-    '<h1>Hoja de vida 360° del estudiante</h1><p class="sub">' + exeE(p.nombre) + ' · Documento ' + exeE(p.documento) + ' · Generado el ' + exeF(exeDatos.generado) + '. Documento confidencial: contiene datos personales.</p>' + exeCuerpo(exeDatos) + '</body></html>';
+    '<p class="sub">Hoja de vida 360° del estudiante · Generada el ' + exeF(exeDatos.generado) + ' · Documento confidencial: contiene datos personales.</p>' + exeCabecera(exeDatos) + exeKpis(exeDatos) + exeCuerpo(exeDatos) + '</body></html>';
   const old = document.getElementById('exeFrame'); if(old) old.remove();
   const f = document.createElement('iframe'); f.id = 'exeFrame'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
   document.body.appendChild(f);
